@@ -1,12 +1,12 @@
 import { View, StyleSheet, ScrollView } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useAuth } from '../contexts/AuthContext';
-import { AuthGuard } from '../components/auth/AuthGuard';
-import { ScreenHeader } from '../components/ui/ScreenHeader';
-import { Card } from '../components/ui/Card';
-import { Button } from '../components/ui/Button';
-import { COLORS } from '../config/constants';
+import { useAuth } from '../../contexts/AuthContext';
+import { AuthGuard } from '../../components/auth/AuthGuard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Card } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
+import { COLORS } from '../../config/constants';
 
 interface ProfileFieldProps {
   label: string;
@@ -34,6 +34,7 @@ function ProfileField({ label, value, icon, last }: ProfileFieldProps) {
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
+  const insets = useSafeAreaInsets();
   const fullName = [user?.nombre, user?.apellido].filter(Boolean).join(' ');
   const initial = (user?.nombre || user?.nombreUsuario || '?')
     .charAt(0)
@@ -42,8 +43,13 @@ export default function ProfileScreen() {
   return (
     <AuthGuard>
       <View style={styles.container}>
-        <ScreenHeader title="Mi perfil" />
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: insets.top + 16 },
+          ]}
+        >
+          <Text style={styles.title}>Mi perfil</Text>
           <View style={styles.avatarSection}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{initial}</Text>
@@ -104,8 +110,13 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 20,
-    paddingTop: 16,
     paddingBottom: 32,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 16,
   },
   avatarSection: {
     alignItems: 'center',

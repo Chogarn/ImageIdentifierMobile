@@ -22,6 +22,27 @@ import { IdentificationService } from './identification.service';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
+function validateImage(file?: Express.Multer.File) {
+  if (!file) {
+    throw new BadRequestException('No se recibió ninguna imagen');
+  }
+
+  if (!file.mimetype.startsWith('image/')) {
+    throw new BadRequestException('El archivo debe ser una imagen');
+  }
+}
+
+// manda una foto guardada en uploads. Las fotos no cambian nunca: el teléfono puede cachearlas.
+function sendImage(res: Response, imageFile: string, uploadsDir: string) {
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+  res.sendFile(imageFile, { root: uploadsDir }, (err) => {
+    // ej: la fila existe pero el archivo se borró a mano de la carpeta.
+    if (err && !res.headersSent) {
+      res.status(404).json({ message: 'Foto no encontrada' });
+    }
+  });
+}
+
 @Controller('identification')
 export class IdentificationController {
   constructor(
@@ -35,13 +56,7 @@ export class IdentificationController {
     FileInterceptor('image', { limits: { fileSize: MAX_IMAGE_BYTES } }),
   )
   async identify(@UploadedFile() file: Express.Multer.File, @Request() req) {
-    if (!file) {
-      throw new BadRequestException('No se recibió ninguna imagen');
-    }
-
-    if (!file.mimetype.startsWith('image/')) {
-      throw new BadRequestException('El archivo debe ser una imagen');
-    }
+    validateImage(file);
 
     return this.identificationService.identify(
       file.buffer,
@@ -77,18 +92,52 @@ export class IdentificationController {
       req.user.userId,
     );
 
-    // la foto de una identificación no cambia nunca: el teléfono puede cachearla.
-    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
-    res.sendFile(
-      imageFile,
-      { root: this.identificationService.uploadsDir },
-      (err) => {
-        // ej: la fila existe pero el archivo se borró a mano de la carpeta.
-        if (err && !res.headersSent) {
-          res.status(404).json({ message: 'Foto no encontrada' });
-        }
-      },
+    sendImage(res, imageFile, this.identificationService.uploadsDir);
+  }
+
+  // diagnostica una planta ya identificada con una foto de cerca. Usa una llamada a Gemini
+  // (cuenta para el mismo tope diario que identify), por eso el mismo límite por minuto.
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post(':id/diagnose')
+  @UseInterceptors(
+    FileInterceptor('image', { limits: { fileSize: MAX_IMAGE_BYTES } }),
+  )
+  async diagnose(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Request() req,
+  ) {
+    validateImage(file);
+
+    return this.identificationService.diagnose(
+      id,
+      file.buffer,
+      file.mimetype,
+      req.user.userId,
     );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/diagnoses')
+  async getDiagnoses(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
+    return this.identificationService.getDiagnoses(id, req.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 300, ttl: 60000 } })
+  @Get('diagnoses/:diagnosisId/image')
+  async getDiagnosisImage(
+    @Param('diagnosisId', ParseUUIDPipe) diagnosisId: string,
+    @Request() req,
+    @Res() res: Response,
+  ) {
+    const imageFile = await this.identificationService.getDiagnosisImageFile(
+      diagnosisId,
+      req.user.userId,
+    );
+
+    sendImage(res, imageFile, this.identificationService.uploadsDir);
   }
 
   @UseGuards(JwtAuthGuard)

@@ -8,6 +8,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
+import type { IdentificationDetalles } from '../identification-detalles';
 
 // esta es la tabla de identificaciones, que tiene una relación con la tabla de usuarios. Cada identificación pertenece a un usuario y se elimina en cascada si el usuario es eliminado.
 
@@ -38,6 +39,11 @@ export class Identification {
   // null en las identificaciones viejas, de antes de que se guardaran las fotos.
   @Column({ type: 'varchar', nullable: true })
   imageFile!: string | null;
+
+  // cuidados, salud y toxicidad (plantas) o hábitat y peligrosidad (animales).
+  // null en las identificaciones viejas y en las no reconocidas.
+  @Column({ type: 'jsonb', nullable: true })
+  detalles!: IdentificationDetalles | null;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })

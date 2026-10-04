@@ -1,6 +1,7 @@
 import {
   Injectable,
   BadGatewayException,
+  BadRequestException,
   NotFoundException,
   HttpException,
   HttpStatus,
@@ -8,11 +9,19 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { Identification } from './entities/identification.entity';
+import { Diagnosis } from './entities/diagnosis.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { mkdir, unlink, writeFile } from 'fs/promises';
 import { join, resolve } from 'path';
+import {
+  DETALLES_ANIMAL_SCHEMA,
+  DETALLES_PLANTA_SCHEMA,
+  type DetallesAnimal,
+  type DetallesPlanta,
+  type IdentificationDetalles,
+} from './identification-detalles';
 
 // formatos de foto que se guardan en disco. Otros tipos (ej: svg) se identifican igual,
 // pero no se guardan: servirlos de vuelta podría ser inseguro.
@@ -33,7 +42,31 @@ export interface IdentificationResult {
   familia: string;
   descripcion: string;
   nivelConfianza: string;
+  // opcionales: Gemini completa solo el que corresponde al tipo.
+  detallesPlanta?: DetallesPlanta;
+  detallesAnimal?: DetallesAnimal;
 }
+
+// respuesta de Gemini al diagnosticar una planta ya identificada.
+interface DiagnosisResult {
+  estado: 'sana' | 'problema' | 'no_determinado';
+  problema: string;
+  causa: string;
+  tratamiento: string;
+  urgencia: 'baja' | 'media' | 'alta';
+}
+
+const DIAGNOSIS_SCHEMA = {
+  type: 'object',
+  properties: {
+    estado: { type: 'string', enum: ['sana', 'problema', 'no_determinado'] },
+    problema: { type: 'string' },
+    causa: { type: 'string' },
+    tratamiento: { type: 'string' },
+    urgencia: { type: 'string', enum: ['baja', 'media', 'alta'] },
+  },
+  required: ['estado', 'problema', 'causa', 'tratamiento', 'urgencia'],
+};
 
 // el servicio de identificación es responsable de manejar la lógica relacionada con las identificaciones, incluyendo la comunicación con el modelo de IA generativa y la interacción con la base de datos.
 @Injectable()
@@ -50,6 +83,8 @@ export class IdentificationService {
     private readonly configService: ConfigService,
     @InjectRepository(Identification)
     private readonly identificationRepository: Repository<Identification>,
+    @InjectRepository(Diagnosis)
+    private readonly diagnosisRepository: Repository<Diagnosis>,
   ) {
     const apiKey = this.configService.get<string>('GEMINI_API_KEY');
     this.genAI = new GoogleGenerativeAI(apiKey as string);
@@ -73,15 +108,21 @@ export class IdentificationService {
     const endOfDay = new Date();
     endOfDay.setHours(23, 59, 59, 999);
 
-    const todayCount = await this.identificationRepository.count({
-      where: { createdAt: Between(startOfDay, endOfDay) },
-      // incluye las borradas: borrar del historial no devuelve cupo de Gemini.
-      withDeleted: true,
-    });
+    // cada identificación y cada diagnóstico es una llamada a Gemini: suman juntos al mismo tope.
+    const today = { createdAt: Between(startOfDay, endOfDay) };
+    const [identificationsToday, diagnosesToday] = await Promise.all([
+      this.identificationRepository.count({
+        where: today,
+        // incluye las borradas: borrar del historial no devuelve cupo de Gemini.
+        withDeleted: true,
+      }),
+      this.diagnosisRepository.count({ where: today }),
+    ]);
+    const todayCount = identificationsToday + diagnosesToday;
 
     if (todayCount >= dailyLimit) {
       throw new HttpException(
-        'Se alcanzó el límite diario de identificaciones. Probá de nuevo mañana.',
+        'Se alcanzó el límite diario de consultas. Probá de nuevo mañana.',
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -93,7 +134,7 @@ export class IdentificationService {
 
     if (this.geminiCallTimestamps.length >= rpmLimit) {
       throw new HttpException(
-        'Demasiadas identificaciones en poco tiempo. Esperá un minuto y probá de nuevo.',
+        'Demasiadas consultas en poco tiempo. Esperá un minuto y probá de nuevo.',
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -124,6 +165,8 @@ export class IdentificationService {
             familia: { type: 'string' },
             descripcion: { type: 'string' },
             nivelConfianza: { type: 'string', enum: ['alto', 'medio', 'bajo'] },
+            detallesPlanta: DETALLES_PLANTA_SCHEMA,
+            detallesAnimal: DETALLES_ANIMAL_SCHEMA,
           },
           required: [
             'tipo',
@@ -138,8 +181,12 @@ export class IdentificationService {
     });
 
     // se define el prompt que se enviará al modelo de IA generativa. Este prompt indica al modelo que analice la imagen y determine si muestra una planta, un animal o si es desconocido, y que proporcione una descripción breve.
-    const prompt = `Analizá la imagen y determiná si muestra una planta o un animal. Si no es ninguna de las dos cosas, usá "desconocido" y completá el resto con "No determinado". La descripción debe tener máximo 2 oraciones.`;
-
+    const prompt = [
+      'Analizá la imagen y determiná si muestra una planta o un animal. Si no es ninguna de las dos cosas, usá "desconocido", completá el resto con "No determinado" y no incluyas detallesPlanta ni detallesAnimal. La descripción debe tener máximo 2 oraciones.',
+      'Si es una planta, completá detallesPlanta (y no detallesAnimal): origen en una oración (de qué región es nativa y en qué ambiente crece); cuidados prácticos y breves (riego, luz, temperatura y un consejo); salud según lo que SE VE en la foto (hojas amarillas, manchas, plagas, etc.): si no se ve ningún problema usá "sana", si la foto no permite evaluarlo usá "no_determinado", y en problema y tratamiento escribí una oración corta (o "Ninguno" si está sana); y si es tóxica para personas o mascotas.',
+      'Si es un animal, completá detallesAnimal (y no detallesPlanta): hábitat y alimentación en una oración cada uno, y su peligrosidad para las personas con qué hacer si te lo cruzás.',
+      'Respondé todo en español, en textos cortos.',
+    ].join(' ');
     // se prepara la imagen para ser enviada al modelo de IA generativa, convirtiéndola a base64 y especificando su tipo MIME. 
     const imagePart = {
       inlineData: {
@@ -157,8 +204,11 @@ export class IdentificationService {
       // la foto se guarda recién cuando Gemini respondió bien, para no dejar archivos huérfanos.
       const imageFile = await this.storeImage(imageBuffer, mimeType);
 
+      const { detallesPlanta, detallesAnimal, ...identificacion } = parsed;
+
       const newIdentification = this.identificationRepository.create({
-        ...parsed,
+        ...identificacion,
+        detalles: this.pickDetalles(parsed.tipo, detallesPlanta, detallesAnimal),
         imageFile,
         userId,
       });
@@ -178,6 +228,113 @@ export class IdentificationService {
         'Error al procesar la imagen con el servicio de identificación',
       );
     }
+  }
+
+  // diagnostica una planta YA identificada a partir de una foto de cerca de la parte afectada.
+  // Como ya sabemos qué planta es, se lo decimos a Gemini para que el diagnóstico sea más preciso.
+  async diagnose(
+    identificationId: string,
+    imageBuffer: Buffer,
+    mimeType: string,
+    userId: string,
+  ): Promise<Diagnosis> {
+    const planta = await this.getOne(identificationId, userId);
+
+    if (planta.tipo !== 'planta') {
+      throw new BadRequestException('Solo se pueden diagnosticar plantas');
+    }
+
+    // mismo control que identify: corta antes de gastar una llamada real a Gemini.
+    await this.ensureWithinGeminiFreeTier();
+
+    const model = this.genAI.getGenerativeModel({
+      model: 'gemini-3.1-flash-lite',
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: DIAGNOSIS_SCHEMA as any,
+      },
+    });
+
+    const prompt = [
+      `Esta planta es ${planta.nombreComun} (${planta.nombreCientifico}). La foto muestra de cerca una parte de la planta.`,
+      'Diagnosticá su salud según lo que SE VE en la foto (hojas amarillas o marrones, manchas, puntas secas, plagas, hongos, podredumbre, etc.) teniendo en cuenta los problemas típicos de esta especie.',
+      'Si no se ve ningún problema usá estado "sana" y en problema, causa y tratamiento poné una oración breve (ej: "Ninguno"). Si la foto no permite evaluarla (borrosa, lejos, no se ve la planta) usá "no_determinado" y en tratamiento explicá qué foto sacar.',
+      'problema: nombre corto del problema. causa: la causa más probable en una o dos oraciones. tratamiento: qué hacer, en pasos concretos y breves. urgencia: "alta" si la planta puede morir pronto o la plaga se contagia, "media" si conviene actuar esta semana, "baja" si no es grave.',
+      'Respondé todo en español.',
+    ].join(' ');
+
+    try {
+      const result = await model.generateContent([
+        prompt,
+        { inlineData: { data: imageBuffer.toString('base64'), mimeType } },
+      ]);
+      const parsed: DiagnosisResult = JSON.parse(result.response.text());
+
+      const imageFile = await this.storeImage(imageBuffer, mimeType);
+
+      const diagnosis = this.diagnosisRepository.create({
+        ...parsed,
+        identificationId,
+        userId,
+        imageFile,
+      });
+
+      try {
+        return await this.diagnosisRepository.save(diagnosis);
+      } catch (saveError) {
+        if (imageFile) {
+          await unlink(join(this.uploadsDir, imageFile)).catch(() => {});
+        }
+        throw saveError;
+      }
+    } catch (error) {
+      console.error('Error en diagnóstico:', error);
+      throw new BadGatewayException(
+        'Error al procesar la imagen con el servicio de diagnóstico',
+      );
+    }
+  }
+
+  // diagnósticos de una planta del usuario, del más nuevo al más viejo.
+  async getDiagnoses(
+    identificationId: string,
+    userId: string,
+  ): Promise<Diagnosis[]> {
+    // verifica que la planta exista y sea del usuario (404 si no).
+    await this.getOne(identificationId, userId);
+
+    return this.diagnosisRepository.find({
+      where: { identificationId, userId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  // nombre del archivo de la foto de un diagnóstico del usuario, o 404.
+  async getDiagnosisImageFile(id: string, userId: string): Promise<string> {
+    const found = await this.diagnosisRepository.findOne({
+      where: { id, userId },
+    });
+
+    if (!found?.imageFile) {
+      throw new NotFoundException('Foto no encontrada');
+    }
+
+    return found.imageFile;
+  }
+
+  // se queda solo con el bloque de detalles que corresponde al tipo (Gemini podría mandar los dos).
+  private pickDetalles(
+    tipo: IdentificationResult['tipo'],
+    detallesPlanta?: DetallesPlanta,
+    detallesAnimal?: DetallesAnimal,
+  ): IdentificationDetalles | null {
+    if (tipo === 'planta' && detallesPlanta) {
+      return { planta: detallesPlanta };
+    }
+    if (tipo === 'animal' && detallesAnimal) {
+      return { animal: detallesAnimal };
+    }
+    return null;
   }
 
   // guarda la foto en la carpeta de uploads y devuelve el nombre del archivo, o null si el formato no se guarda.

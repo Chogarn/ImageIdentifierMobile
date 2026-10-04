@@ -36,9 +36,6 @@ export default function HomeScreen() {
     useIdentifications();
 
   const recent = items.slice(0, RECENT_COUNT);
-  const initial = (user?.nombre || user?.nombreUsuario || '?')
-    .charAt(0)
-    .toUpperCase();
 
   return (
     <AuthGuard>
@@ -58,14 +55,6 @@ export default function HomeScreen() {
             <Text style={styles.greeting}>{greeting()}</Text>
             <Text style={styles.name}>Hola, {user?.nombre}</Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Mi perfil"
-            onPress={() => router.push('/profile')}
-            style={styles.avatar}
-          >
-            <Text style={styles.avatarText}>{initial}</Text>
-          </Pressable>
         </View>
 
         <View style={styles.stats}>
@@ -196,19 +185,6 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '700',
     color: COLORS.textPrimary,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.primaryDark,
   },
   pressed: {
     opacity: 0.85,

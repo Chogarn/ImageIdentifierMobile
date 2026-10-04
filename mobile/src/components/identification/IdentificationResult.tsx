@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { IdentificationImage } from './IdentificationImage';
+import { IdentificationDetails } from './IdentificationDetails';
 import { formatDate } from '../../hooks/useIdentifications';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
 import type { Identification } from '../../types';
@@ -116,6 +117,8 @@ export function IdentificationResult({
             </View>
 
             <Text style={styles.descripcion}>{item.descripcion}</Text>
+
+            <IdentificationDetails item={item} />
           </>
         )}
 

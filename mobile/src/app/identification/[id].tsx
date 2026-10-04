@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Text } from 'react-native-paper';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { AuthGuard } from '../../components/auth/AuthGuard';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { IdentificationResult } from '../../components/identification/IdentificationResult';
+import { DiagnosisCard } from '../../components/identification/DiagnosisCard';
 import { apiClient } from '../../services/api';
 import { COLORS } from '../../config/constants';
-import type { Identification } from '../../types';
+import type { Diagnosis, Identification } from '../../types';
 
 export default function IdentificationDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,6 +18,7 @@ export default function IdentificationDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [diagnoses, setDiagnoses] = useState<Diagnosis[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,6 +42,17 @@ export default function IdentificationDetailScreen() {
       cancelled = true;
     };
   }, [id]);
+
+  // diagnósticos de la planta. Se recargan al volver de la pantalla de diagnóstico.
+  useFocusEffect(
+    useCallback(() => {
+      if (item?.tipo !== 'planta') return;
+      apiClient<Diagnosis[]>(`/identification/${id}/diagnoses`)
+        .then(setDiagnoses)
+        // si falla, la ficha se ve igual, solo sin el historial de diagnósticos.
+        .catch(() => {});
+    }, [id, item?.tipo]),
+  );
 
   const remove = async () => {
     setDeleting(true);
@@ -87,6 +100,33 @@ export default function IdentificationDetailScreen() {
   return (
     <AuthGuard>
       <IdentificationResult item={item}>
+        {item.tipo === 'planta' && (
+          <View style={styles.diagnoses}>
+            <Text style={styles.sectionTitle}>¿Tu planta se ve mal?</Text>
+            <Text style={styles.sectionText}>
+              Sacale una foto de cerca a la parte afectada y te decimos qué le
+              pasa y qué hacer.
+            </Text>
+            <Button
+              onPress={() =>
+                router.push({
+                  pathname: '/diagnose/[id]',
+                  params: { id: item.id, nombre: item.nombreComun },
+                })
+              }
+            >
+              ¿Qué le pasa?
+            </Button>
+            {diagnoses.length > 0 && (
+              <>
+                <Text style={styles.historyTitle}>Diagnósticos anteriores</Text>
+                {diagnoses.map((diagnosis) => (
+                  <DiagnosisCard key={diagnosis.id} diagnosis={diagnosis} />
+                ))}
+              </>
+            )}
+          </View>
+        )}
         <Button
           mode="text"
           danger
@@ -116,5 +156,25 @@ const styles = StyleSheet.create({
   error: {
     color: COLORS.error,
     textAlign: 'center',
+  },
+  diagnoses: {
+    gap: 10,
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  sectionText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: COLORS.textSecondary,
+  },
+  historyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginTop: 8,
   },
 });

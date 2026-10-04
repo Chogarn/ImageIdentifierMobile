@@ -4,26 +4,23 @@ import { ActivityIndicator, Text } from 'react-native-paper';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { File } from 'expo-file-system';
 import { AuthGuard } from '../components/auth/AuthGuard';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { Button } from '../components/ui/Button';
 import { IdentificationResult } from '../components/identification/IdentificationResult';
-import { apiClient } from '../services/api';
+import { CameraCapture } from '../components/camera/CameraCapture';
+import { pickPhoto, uploadPhoto, type PhotoSource } from '../services/photos';
 import { COLORS } from '../config/constants';
 import type { Identification } from '../types';
 
-const MAX_WIDTH = 1024;
-
-type Source = 'camera' | 'library';
+type Source = PhotoSource;
 
 export default function CameraScreen() {
-  // el inicio abre esta pantalla con ?source=camera|library para ir directo al selector.
+  // el botón de la barra abre esta pantalla con ?source=camera para ir directo a la cámara.
   const { source: initialSource } = useLocalSearchParams<{ source?: Source }>();
   const router = useRouter();
   const launched = useRef(false);
+  const [capturing, setCapturing] = useState(initialSource === 'camera');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Identification | null>(null);
@@ -35,64 +32,41 @@ export default function CameraScreen() {
     setError(null);
   };
 
-  const pickFrom = async (source: Source) => {
+  // abre la cámara propia de la app (tiene X para volver y acceso a la galería).
+  const startCapture = () => {
+    reset();
+    setCapturing(true);
+  };
+
+  // devuelve false si el usuario cerró la galería sin elegir una foto.
+  const pickFrom = async (source: Source): Promise<boolean> => {
+    if (source === 'camera') {
+      startCapture();
+      return true;
+    }
     reset();
 
-    const permission =
-      source === 'camera'
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-    if (!permission.granted) {
-      setError(
-        source === 'camera'
-          ? 'Necesitamos permiso para usar la cámara.'
-          : 'Necesitamos permiso para acceder a tus fotos.',
-      );
-      return;
+    const picked = await pickPhoto(source);
+    if (!picked) return false;
+    if ('error' in picked) {
+      setError(picked.error);
+      return true;
     }
-
-    const pickerResult =
-      source === 'camera'
-        ? await ImagePicker.launchCameraAsync({
-            mediaTypes: ['images'],
-            quality: 0.7,
-          })
-        : await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ['images'],
-            quality: 0.7,
-          });
-
-    if (!pickerResult.canceled && pickerResult.assets[0]) {
-      setImageUri(await shrinkIfNeeded(pickerResult.assets[0]));
-    }
+    setImageUri(picked.uri);
+    return true;
   };
 
   useEffect(() => {
     if (launched.current) return;
     launched.current = true;
-    if (initialSource === 'camera' || initialSource === 'library') {
-      pickFrom(initialSource);
+    // con ?source=library: si cierra la galería sin elegir, vuelve a donde estaba.
+    if (initialSource === 'library') {
+      pickFrom('library').then((picked) => {
+        if (!picked) router.back();
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const shrinkIfNeeded = async (
-    asset: ImagePicker.ImagePickerAsset,
-  ): Promise<string> => {
-    if (!asset.width || asset.width <= MAX_WIDTH) {
-      return asset.uri;
-    }
-
-    const context = ImageManipulator.manipulate(asset.uri);
-    context.resize({ width: MAX_WIDTH });
-    const rendered = await context.renderAsync();
-    const saved = await rendered.saveAsync({
-      format: SaveFormat.JPEG,
-      compress: 0.7,
-    });
-    return saved.uri;
-  };
 
   const identify = async () => {
     if (!imageUri) return;
@@ -100,15 +74,9 @@ export default function CameraScreen() {
     setLoading(true);
     setError(null);
     try {
-      const formData = new FormData();
-      formData.append('image', new File(imageUri), 'foto.jpg');
-
-      const data = await apiClient<Identification>(
+      const data = await uploadPhoto<Identification>(
         '/identification/identify',
-        {
-          method: 'POST',
-          body: formData,
-        },
+        imageUri,
       );
       setResult(data);
     } catch (err) {
@@ -120,12 +88,28 @@ export default function CameraScreen() {
     }
   };
 
+  if (capturing) {
+    return (
+      <AuthGuard>
+        <CameraCapture
+          hint="Encuadrá la planta o el animal"
+          onPhoto={(uri) => {
+            setImageUri(uri);
+            setCapturing(false);
+          }}
+          // la X vuelve a donde estaba el usuario (inicio, colección, etc.).
+          onCancel={() => router.back()}
+        />
+      </AuthGuard>
+    );
+  }
+
   // ya identificada: ficha completa con la foto que se acaba de sacar.
   if (result && imageUri) {
     return (
       <AuthGuard>
         <IdentificationResult item={result} localImageUri={imageUri}>
-          <Button onPress={() => pickFrom('camera')}>Identificar otra</Button>
+          <Button onPress={startCapture}>Identificar otra</Button>
           <Button mode="text" onPress={() => router.back()}>
             Listo
           </Button>
@@ -191,8 +175,15 @@ export default function CameraScreen() {
               <Button onPress={identify} loading={loading} disabled={loading}>
                 Identificar
               </Button>
-              <Button mode="text" onPress={reset} disabled={loading}>
-                Elegir otra foto
+              <Button mode="text" onPress={startCapture} disabled={loading}>
+                Sacar otra foto
+              </Button>
+              <Button
+                mode="text"
+                onPress={() => router.back()}
+                disabled={loading}
+              >
+                Cancelar
               </Button>
             </View>
           )}

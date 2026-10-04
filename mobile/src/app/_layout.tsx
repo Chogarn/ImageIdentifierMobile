@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Slot, useRouter, useSegments } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -34,7 +34,9 @@ function RootLayoutNav() {
     return <ConnectionErrorScreen onRetry={retryConnection} />;
   }
 
-  return <Slot />;
+  // Stack (y no Slot): las pestañas quedan montadas debajo de la cámara, el detalle, etc.,
+  // así al volver atrás se vuelve a la misma pestaña en la que estaba el usuario.
+  return <Stack screenOptions={{ headerShown: false }} />;
 }
 
 export default function RootLayout() {

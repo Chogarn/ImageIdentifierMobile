@@ -10,6 +10,9 @@ interface IdentificationImageProps {
   item: Pick<Identification, 'id' | 'tipo' | 'imageFile'>;
   style?: ViewStyle;
   iconSize?: number;
+  // ruta del backend de donde bajar la foto; por defecto, la de la identificación.
+  // (los diagnósticos tienen la suya: /identification/diagnoses/:id/image).
+  imagePath?: string;
 }
 
 // muestra la foto guardada (o un ícono del color del tipo si no hay foto) de una identificación. La pide al backend con el token,
@@ -18,6 +21,7 @@ export function IdentificationImage({
   item,
   style,
   iconSize = 32,
+  imagePath = `/identification/${item.id}/image`,
 }: IdentificationImageProps) {
   const [token, setToken] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -62,10 +66,10 @@ export function IdentificationImage({
         source={
           token
             ? {
-                uri: `${API_URL}/identification/${item.id}/image`,
+                uri: `${API_URL}${imagePath}`,
                 headers: { Authorization: `Bearer ${token}` },
-                // la foto de una identificación no cambia: se cachea por id, no por token.
-                cacheKey: `identification-${item.id}`,
+                // la foto no cambia nunca: se cachea por ruta, no por token.
+                cacheKey: imagePath,
               }
             : null
         }

@@ -38,7 +38,10 @@ JWT_SECRET=<tu secreto>
 GEMINI_API_KEY=<tu api key>
 GEMINI_DAILY_LIMIT=800      # techo diario de llamadas a Gemini (cuidar el free tier)
 GEMINI_RPM_LIMIT=8          # techo por minuto de llamadas a Gemini
+UPLOADS_DIR=uploads         # opcional: carpeta donde se guardan las fotos subidas
 ```
+
+Las fotos de las identificaciones y diagnósticos se guardan en `backend/uploads/` (no versionada).
 
 ### 2. Frontend (web)
 
@@ -67,11 +70,17 @@ npx expo start
 ## Funcionalidad
 
 - Registro / login con JWT.
-- Identificación de plantas/animales por foto (cámara o galería en mobile, cámara del navegador en web), analizada por Gemini.
-- Historial de identificaciones, filtrable por tipo (planta/animal).
+- Identificación de plantas/animales por foto, analizada por Gemini. En mobile, con una cámara propia de la app (botón central de la barra) o desde la galería.
+- Ficha de cada identificación con la foto y, según el tipo:
+  - **Plantas:** salud según la foto, de dónde es, cuidados (riego, luz, temperatura) y toxicidad.
+  - **Animales:** peligrosidad, hábitat y alimentación.
+  Todo sale de la misma llamada a Gemini que identifica la foto.
+- **Diagnóstico de plantas** (mobile): para una planta ya identificada, sacás una foto de cerca de la parte afectada y Gemini dice el problema, la causa, qué hacer y qué tan urgente es. Queda guardado en la ficha. Cada diagnóstico es una llamada a Gemini y cuenta para el mismo tope diario.
+- Colección con filtros (todas / plantas / animales).
+- Mobile: barra inferior con Inicio, Salud, Cámara, Colección y Perfil.
 
 ## Estado actual
 
-- Auth (registro, login) y el flujo de identificación funcionan de punta a punta en las 3 partes.
+- Auth (registro, login) y el flujo de identificación funcionan de punta a punta en las 3 partes. Las funciones nuevas (fotos guardadas, detalles, diagnóstico, rediseño) están solo en mobile y backend; el frontend web no las usa.
 - Backend tiene guardas de seguridad y límites anti-costo para no exceder el free tier de Gemini (ver `backend/AGENTS.md` o el `AGENTS.md` raíz).
 - El foco de desarrollo activo es `mobile/`.

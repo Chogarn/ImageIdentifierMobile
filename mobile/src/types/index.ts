@@ -21,6 +21,36 @@ export interface LoginResponse {
   user: User;
 }
 
+// misma forma que backend/src/identification/identification-detalles.ts.
+export interface DetallesPlanta {
+  origen: string;
+  cuidados: {
+    riego: string;
+    luz: string;
+    temperatura: string;
+    consejo: string;
+  };
+  salud: {
+    estado: 'sana' | 'posible_problema' | 'no_determinado';
+    problema: string;
+    tratamiento: string;
+  };
+  toxicidad: {
+    esToxica: 'si' | 'no' | 'desconocido';
+    detalle: string;
+  };
+}
+
+export interface DetallesAnimal {
+  habitat: string;
+  alimentacion: string;
+  peligrosidad: {
+    nivel: 'inofensivo' | 'precaucion' | 'peligroso';
+    detalle: string;
+    queHacer: string;
+  };
+}
+
 export interface Identification {
   id: string;
   tipo: 'planta' | 'animal' | 'desconocido';
@@ -31,5 +61,20 @@ export interface Identification {
   nivelConfianza: 'alto' | 'medio' | 'bajo';
   // null en las identificaciones de antes de que se guardaran las fotos.
   imageFile?: string | null;
+  // null en las identificaciones de antes de que existieran estos datos.
+  detalles?: { planta?: DetallesPlanta; animal?: DetallesAnimal } | null;
   createdAt?: string;
+}
+
+// diagnóstico de salud de una planta ya identificada (foto de cerca de la parte afectada).
+export interface Diagnosis {
+  id: string;
+  identificationId: string;
+  estado: 'sana' | 'problema' | 'no_determinado';
+  problema: string;
+  causa: string;
+  tratamiento: string;
+  urgencia: 'baja' | 'media' | 'alta';
+  imageFile?: string | null;
+  createdAt: string;
 }

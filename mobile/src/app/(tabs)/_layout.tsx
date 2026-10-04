@@ -59,6 +59,15 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="health"
+        options={{
+          title: 'Salud',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="stethoscope" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="scan"
         options={{
           title: 'Cámara',
@@ -71,6 +80,19 @@ export default function TabsLayout() {
           title: 'Colección',
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="bookshelf" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Perfil',
+          tabBarIcon: ({ color, size, focused }) => (
+            <MaterialCommunityIcons
+              name={focused ? 'account' : 'account-outline'}
+              size={size}
+              color={color}
+            />
           ),
         }}
       />
