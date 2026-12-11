@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { TextInput, Text, HelperText } from 'react-native-paper';
+import { TextInput } from 'react-native-paper';
 import { COLORS } from '../../config/constants';
 
 interface InputProps {

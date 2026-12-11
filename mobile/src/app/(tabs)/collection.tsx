@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -48,9 +48,13 @@ export default function CollectionScreen() {
   const { items, loading, refreshing, error, refresh, retry } =
     useIdentifications();
 
-  useEffect(() => {
+  // si la pestaña ya estaba abierta y el inicio la vuelve a abrir con otro ?tipo,
+  // se ajusta el filtro durante el render (sin useEffect, que haría un render de más).
+  const [prevTipo, setPrevTipo] = useState(tipo);
+  if (tipo !== prevTipo) {
+    setPrevTipo(tipo);
     if (isFilter(tipo)) setFilter(tipo);
-  }, [tipo]);
+  }
 
   const visible =
     filter === 'todas' ? items : items.filter((item) => item.tipo === filter);

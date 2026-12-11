@@ -46,13 +46,14 @@ export default function CameraScreen() {
     }
     reset();
 
-    const picked = await pickPhoto(source);
+    return showPicked(await pickPhoto(source));
+  };
+
+  // muestra la foto elegida (o el error); false si el usuario cerró la galería sin elegir.
+  const showPicked = (picked: Awaited<ReturnType<typeof pickPhoto>>) => {
     if (!picked) return false;
-    if ('error' in picked) {
-      setError(picked.error);
-      return true;
-    }
-    setImageUri(picked.uri);
+    if ('error' in picked) setError(picked.error);
+    else setImageUri(picked.uri);
     return true;
   };
 
@@ -60,9 +61,10 @@ export default function CameraScreen() {
     if (launched.current) return;
     launched.current = true;
     // con ?source=library: si cierra la galería sin elegir, vuelve a donde estaba.
+    // (no hace falta reset(): recién se abrió la pantalla y el estado está vacío)
     if (initialSource === 'library') {
-      pickFrom('library').then((picked) => {
-        if (!picked) router.back();
+      pickPhoto('library').then((picked) => {
+        if (!showPicked(picked)) router.back();
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
