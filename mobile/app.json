@@ -40,7 +40,9 @@
           "cameraPermission": "ImageIdentifier necesita acceder a la cámara para identificar plantas y animales.",
           "photosPermission": "ImageIdentifier necesita acceder a tus fotos para identificar plantas y animales."
         }
-      ]
+      ],
+      "expo-image",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": false,
