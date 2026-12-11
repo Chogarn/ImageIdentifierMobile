@@ -22,7 +22,8 @@ Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS**
 
 ## Funcionalidades
 
-- **Identificación por foto**: con la cámara propia de la app o desde la galería. Gemini devuelve nombre común, nombre científico, familia, descripción y nivel de confianza.
+- **Identificación por foto**: con la cámara propia de la app o desde la galería. Gemini devuelve nombre común, nombre científico, familia, descripción y qué tan segura está (en %).
+- **¿No es esta?**: junto con la especie principal vienen hasta 2 especies parecidas, con su % y cómo distinguirlas. Si elegís otra, pasa a ser la principal y se pide su ficha (si ya estaba pedida, no se vuelve a llamar a la IA).
 - **Fichas según el tipo**, que salen de la misma llamada a la IA:
   - 🌱 Plantas: salud según la foto, origen, cuidados (riego, luz, temperatura) y toxicidad para personas y mascotas.
   - 🐾 Animales: peligrosidad y qué hacer si te lo cruzás, hábitat y alimentación.
@@ -47,7 +48,7 @@ mobile/     Expo + React Native                         → ver mobile/README.md
 
 ## Decisiones técnicas
 
-**Costo cero garantizado por código.** La API de Gemini se usa en la capa gratuita, y el backend corta *antes* de llamarla si se acerca al límite: hay un tope diario (cuenta identificaciones y diagnósticos juntos) y un tope por minuto con ventana deslizante. Los dos quedan con margen debajo de los límites reales de Google.
+**Costo cero garantizado por código.** La API de Gemini se usa en la capa gratuita, y el backend corta *antes* de llamarla si se acerca al límite: hay un tope diario (cuenta identificaciones, diagnósticos y cambios de especie juntos) y un tope por minuto con ventana deslizante. Los dos quedan con margen debajo de los límites reales de Google.
 
 **Borrar no devuelve cupo.** El historial usa borrado lógico (`softDelete`) y el conteo diario incluye las filas borradas. Así no se pueden borrar identificaciones para conseguir más llamadas a la IA.
 

@@ -108,7 +108,11 @@ export default function CameraScreen() {
   if (result && imageUri) {
     return (
       <AuthGuard>
-        <IdentificationResult item={result} localImageUri={imageUri}>
+        <IdentificationResult
+          item={result}
+          localImageUri={imageUri}
+          onItemChange={setResult}
+        >
           <Button onPress={startCapture}>Identificar otra</Button>
           <Button mode="text" onPress={() => router.back()}>
             Listo

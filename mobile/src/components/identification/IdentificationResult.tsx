@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { IdentificationImage } from './IdentificationImage';
 import { IdentificationDetails } from './IdentificationDetails';
+import { AlternativesPicker } from './AlternativesPicker';
 import { formatDate } from '../../hooks/useIdentifications';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
 import type { Identification } from '../../types';
@@ -22,6 +23,15 @@ interface IdentificationResultProps {
   localImageUri?: string;
   // botones de acción debajo de la ficha.
   children?: React.ReactNode;
+  // si está, se muestra "¿No es esta?" y se llama con la identificación corregida.
+  onItemChange?: (item: Identification) => void;
+}
+
+// texto de la etiqueta de confianza: "Elegida por vos", el % o (en las viejas) alto/medio/bajo.
+function confidenceLabel(item: Identification): string {
+  if (item.corregida) return 'Elegida por vos';
+  if (item.probabilidad != null) return `${item.probabilidad}% seguro`;
+  return CONFIANZA_LABEL[item.nivelConfianza] ?? item.nivelConfianza;
 }
 
 // pantalla completa de una identificación: foto grande arriba y la ficha en una hoja debajo.
@@ -29,6 +39,7 @@ export function IdentificationResult({
   item,
   localImageUri,
   children,
+  onItemChange,
 }: IdentificationResultProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -79,12 +90,12 @@ export function IdentificationResult({
           {!isUnknown && (
             <View style={[styles.pill, styles.confidencePill]}>
               <MaterialCommunityIcons
-                name="check-decagram-outline"
+                name={item.corregida ? 'account-check-outline' : 'check-decagram-outline'}
                 size={14}
                 color={COLORS.primaryDark}
               />
               <Text style={[styles.pillText, { color: COLORS.primaryDark }]}>
-                {CONFIANZA_LABEL[item.nivelConfianza] ?? item.nivelConfianza}
+                {confidenceLabel(item)}
               </Text>
             </View>
           )}
@@ -102,6 +113,10 @@ export function IdentificationResult({
           <>
             <Text style={styles.nombre}>{item.nombreComun}</Text>
             <Text style={styles.cientifico}>{item.nombreCientifico}</Text>
+
+            {onItemChange && (
+              <AlternativesPicker item={item} onChange={onItemChange} />
+            )}
 
             <View style={styles.facts}>
               <View style={styles.fact}>

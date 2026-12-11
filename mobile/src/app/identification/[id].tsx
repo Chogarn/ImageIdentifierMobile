@@ -99,7 +99,7 @@ export default function IdentificationDetailScreen() {
 
   return (
     <AuthGuard>
-      <IdentificationResult item={item}>
+      <IdentificationResult item={item} onItemChange={setItem}>
         {item.tipo === 'planta' && (
           <View style={styles.diagnoses}>
             <Text style={styles.sectionTitle}>¿Tu planta se ve mal?</Text>

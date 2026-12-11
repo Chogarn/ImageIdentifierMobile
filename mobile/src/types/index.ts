@@ -51,6 +51,17 @@ export interface DetallesAnimal {
   };
 }
 
+// misma forma que Alternativa en backend/src/identification/identification-detalles.ts.
+// familia/descripcion/detalles vienen solo si la ficha ya se pidió (cambiar a esa es gratis).
+export interface Alternativa {
+  nombreComun: string;
+  nombreCientifico: string;
+  probabilidad: number;
+  diferencia: string;
+  familia?: string;
+  descripcion?: string;
+}
+
 export interface Identification {
   id: string;
   tipo: 'planta' | 'animal' | 'desconocido';
@@ -59,6 +70,12 @@ export interface Identification {
   familia: string;
   descripcion: string;
   nivelConfianza: 'alto' | 'medio' | 'bajo';
+  // 0 a 100. null en las identificaciones de antes de que existiera este dato.
+  probabilidad?: number | null;
+  // otras especies con las que se podría confundir ("¿No es esta?").
+  alternativas?: Alternativa[] | null;
+  // true si el usuario eligió otra especie de las alternativas.
+  corregida?: boolean;
   // null en las identificaciones de antes de que se guardaran las fotos.
   imageFile?: string | null;
   // null en las identificaciones de antes de que existieran estos datos.
