@@ -10,14 +10,19 @@ import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI, ResponseSchema } from '@google/generative-ai';
 import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
+import { Correction } from './entities/correction.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
-import { mkdir, unlink, writeFile } from 'fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'fs/promises';
 import { join, resolve } from 'path';
 import {
+  ALTERNATIVAS_SCHEMA,
   DETALLES_ANIMAL_SCHEMA,
   DETALLES_PLANTA_SCHEMA,
+  clampProbabilidad,
+  sanitizeAlternativas,
+  type Alternativa,
   type DetallesAnimal,
   type DetallesPlanta,
   type IdentificationDetalles,
@@ -42,10 +47,28 @@ export interface IdentificationResult {
   familia: string;
   descripcion: string;
   nivelConfianza: string;
+  probabilidad?: number;
+  alternativas?: unknown;
   // opcionales: Gemini completa solo el que corresponde al tipo.
   detallesPlanta?: DetallesPlanta;
   detallesAnimal?: DetallesAnimal;
 }
+
+// respuesta de Gemini al pedirle la ficha de una alternativa que eligió el usuario.
+interface FichaResult {
+  familia: string;
+  descripcion: string;
+  detallesPlanta?: DetallesPlanta;
+  detallesAnimal?: DetallesAnimal;
+}
+
+// instrucciones de las fichas, compartidas por identify y chooseAlternative.
+const PROMPT_DETALLES_PLANTA =
+  'completá detallesPlanta (y no detallesAnimal): origen en una oración (de qué región es nativa y en qué ambiente crece); cuidados prácticos y breves (riego, luz, temperatura y un consejo); salud según lo que SE VE en la foto (hojas amarillas, manchas, plagas, etc.): si no se ve ningún problema usá "sana", si la foto no permite evaluarlo usá "no_determinado", y en problema y tratamiento escribí una oración corta (o "Ninguno" si está sana); y si es tóxica para personas o mascotas.';
+const PROMPT_DETALLES_ANIMAL =
+  'completá detallesAnimal (y no detallesPlanta): hábitat y alimentación en una oración cada uno, y su peligrosidad para las personas con qué hacer si te lo cruzás.';
+
+const MODEL_NAME = 'gemini-3.1-flash-lite';
 
 // respuesta de Gemini al diagnosticar una planta ya identificada.
 interface DiagnosisResult {
@@ -87,6 +110,8 @@ export class IdentificationService {
     private readonly identificationRepository: Repository<Identification>,
     @InjectRepository(Diagnosis)
     private readonly diagnosisRepository: Repository<Diagnosis>,
+    @InjectRepository(Correction)
+    private readonly correctionRepository: Repository<Correction>,
   ) {
     const apiKey = this.configService.get<string>('GEMINI_API_KEY');
     this.genAI = new GoogleGenerativeAI(apiKey as string);
@@ -110,17 +135,19 @@ export class IdentificationService {
     const endOfDay = new Date();
     endOfDay.setHours(23, 59, 59, 999);
 
-    // cada identificación y cada diagnóstico es una llamada a Gemini: suman juntos al mismo tope.
+    // cada identificación, diagnóstico y corrección es una llamada a Gemini: suman juntos al mismo tope.
     const today = { createdAt: Between(startOfDay, endOfDay) };
-    const [identificationsToday, diagnosesToday] = await Promise.all([
-      this.identificationRepository.count({
-        where: today,
-        // incluye las borradas: borrar del historial no devuelve cupo de Gemini.
-        withDeleted: true,
-      }),
-      this.diagnosisRepository.count({ where: today }),
-    ]);
-    const todayCount = identificationsToday + diagnosesToday;
+    const [identificationsToday, diagnosesToday, correctionsToday] =
+      await Promise.all([
+        this.identificationRepository.count({
+          where: today,
+          // incluye las borradas: borrar del historial no devuelve cupo de Gemini.
+          withDeleted: true,
+        }),
+        this.diagnosisRepository.count({ where: today }),
+        this.correctionRepository.count({ where: today }),
+      ]);
+    const todayCount = identificationsToday + diagnosesToday + correctionsToday;
 
     if (todayCount >= dailyLimit) {
       throw new HttpException(
@@ -155,7 +182,7 @@ export class IdentificationService {
 
     // se configura el modelo de IA generativa con el tipo de respuesta esperada y el esquema de la respuesta. Esto asegura que los datos recibidos del modelo tengan el formato correcto.
     const model = this.genAI.getGenerativeModel({
-      model: 'gemini-3.1-flash-lite',
+      model: MODEL_NAME,
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -167,6 +194,8 @@ export class IdentificationService {
             familia: { type: 'string' },
             descripcion: { type: 'string' },
             nivelConfianza: { type: 'string', enum: ['alto', 'medio', 'bajo'] },
+            probabilidad: { type: 'integer' },
+            alternativas: ALTERNATIVAS_SCHEMA,
             detallesPlanta: DETALLES_PLANTA_SCHEMA,
             detallesAnimal: DETALLES_ANIMAL_SCHEMA,
           },
@@ -177,6 +206,7 @@ export class IdentificationService {
             'familia',
             'descripcion',
             'nivelConfianza',
+            'probabilidad',
           ],
         } as unknown as ResponseSchema,
       },
@@ -184,9 +214,11 @@ export class IdentificationService {
 
     // se define el prompt que se enviará al modelo de IA generativa. Este prompt indica al modelo que analice la imagen y determine si muestra una planta, un animal o si es desconocido, y que proporcione una descripción breve.
     const prompt = [
-      'Analizá la imagen y determiná si muestra una planta o un animal. Si no es ninguna de las dos cosas, usá "desconocido", completá el resto con "No determinado" y no incluyas detallesPlanta ni detallesAnimal. La descripción debe tener máximo 2 oraciones.',
-      'Si es una planta, completá detallesPlanta (y no detallesAnimal): origen en una oración (de qué región es nativa y en qué ambiente crece); cuidados prácticos y breves (riego, luz, temperatura y un consejo); salud según lo que SE VE en la foto (hojas amarillas, manchas, plagas, etc.): si no se ve ningún problema usá "sana", si la foto no permite evaluarlo usá "no_determinado", y en problema y tratamiento escribí una oración corta (o "Ninguno" si está sana); y si es tóxica para personas o mascotas.',
-      'Si es un animal, completá detallesAnimal (y no detallesPlanta): hábitat y alimentación en una oración cada uno, y su peligrosidad para las personas con qué hacer si te lo cruzás.',
+      'Analizá la imagen y determiná si muestra una planta o un animal. Si no es ninguna de las dos cosas, usá "desconocido", completá el resto con "No determinado", probabilidad 0, alternativas vacío y no incluyas detallesPlanta ni detallesAnimal. La descripción debe tener máximo 2 oraciones.',
+      'probabilidad: número entero de 0 a 100 de qué tan seguro estás de la especie.',
+      'alternativas: hasta 2 especies del mismo tipo con las que esta foto se podría confundir, cada una con su probabilidad (entero de 0 a 100; la suma con la principal no debe pasar de 100) y en diferencia una oración de cómo distinguirla de la principal. Si estás muy seguro, puede ir vacío.',
+      `Si es una planta, ${PROMPT_DETALLES_PLANTA}`,
+      `Si es un animal, ${PROMPT_DETALLES_ANIMAL}`,
       'Respondé todo en español, en textos cortos.',
     ].join(' ');
     // se prepara la imagen para ser enviada al modelo de IA generativa, convirtiéndola a base64 y especificando su tipo MIME.
@@ -205,10 +237,21 @@ export class IdentificationService {
       // la foto se guarda recién cuando Gemini respondió bien, para no dejar archivos huérfanos.
       const imageFile = await this.storeImage(imageBuffer, mimeType);
 
-      const { detallesPlanta, detallesAnimal, ...identificacion } = parsed;
+      const {
+        detallesPlanta,
+        detallesAnimal,
+        probabilidad,
+        alternativas,
+        ...identificacion
+      } = parsed;
+      const isUnknown = parsed.tipo === 'desconocido';
 
       const newIdentification = this.identificationRepository.create({
         ...identificacion,
+        probabilidad: isUnknown ? null : clampProbabilidad(probabilidad),
+        alternativas: isUnknown
+          ? []
+          : sanitizeAlternativas(alternativas, parsed.nombreCientifico),
         detalles: this.pickDetalles(
           parsed.tipo,
           detallesPlanta,
@@ -252,7 +295,7 @@ export class IdentificationService {
     await this.ensureWithinGeminiFreeTier();
 
     const model = this.genAI.getGenerativeModel({
-      model: 'gemini-3.1-flash-lite',
+      model: MODEL_NAME,
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: DIAGNOSIS_SCHEMA,
@@ -296,6 +339,142 @@ export class IdentificationService {
       throw new BadGatewayException(
         'Error al procesar la imagen con el servicio de diagnóstico',
       );
+    }
+  }
+
+  // el usuario dice "no es esta, es la otra": la alternativa elegida pasa a ser la principal
+  // y la principal queda como alternativa (con su ficha guardada, así volver es gratis).
+  // Solo se llama a Gemini si la alternativa todavía no tiene ficha; esa llamada deja
+  // una fila en `corrections` para que cuente en el tope diario.
+  async chooseAlternative(
+    id: string,
+    index: number,
+    userId: string,
+  ): Promise<Identification> {
+    const item = await this.getOne(id, userId);
+    const alternativas = item.alternativas ?? [];
+    const elegida = alternativas[index];
+
+    if (item.tipo !== 'planta' && item.tipo !== 'animal') {
+      throw new BadRequestException('Esta identificación no tiene opciones');
+    }
+    if (!elegida) {
+      throw new BadRequestException('Esa opción no existe');
+    }
+
+    let ficha: Pick<Alternativa, 'familia' | 'descripcion' | 'detalles'>;
+    if (elegida.familia && elegida.descripcion) {
+      ficha = elegida;
+    } else {
+      await this.ensureWithinGeminiFreeTier();
+      ficha = await this.fetchFicha(item, elegida);
+      await this.correctionRepository.save(
+        this.correctionRepository.create({ identificationId: id, userId }),
+      );
+    }
+
+    const anterior: Alternativa = {
+      nombreComun: item.nombreComun,
+      nombreCientifico: item.nombreCientifico,
+      probabilidad: item.probabilidad ?? 0,
+      // la frase compara las dos especies, así que sirve igual del otro lado.
+      diferencia: elegida.diferencia,
+      familia: item.familia,
+      descripcion: item.descripcion,
+      detalles: item.detalles,
+    };
+
+    item.nombreComun = elegida.nombreComun;
+    item.nombreCientifico = elegida.nombreCientifico;
+    item.familia = ficha.familia ?? item.familia;
+    item.descripcion = ficha.descripcion ?? item.descripcion;
+    item.detalles = ficha.detalles ?? null;
+    item.probabilidad = elegida.probabilidad;
+    item.alternativas = [
+      ...alternativas.filter((_, i) => i !== index),
+      anterior,
+    ].sort((a, b) => b.probabilidad - a.probabilidad);
+    item.corregida = true;
+
+    return this.identificationRepository.save(item);
+  }
+
+  // pide a Gemini familia, descripción y ficha de una especie que eligió el usuario.
+  // Se le manda la misma foto (si está guardada) para que la salud se base en lo que se ve.
+  private async fetchFicha(
+    item: Identification,
+    elegida: Alternativa,
+  ): Promise<Pick<Alternativa, 'familia' | 'descripcion' | 'detalles'>> {
+    const esPlanta = item.tipo === 'planta';
+    const detallesKey = esPlanta ? 'detallesPlanta' : 'detallesAnimal';
+
+    const model = this.genAI.getGenerativeModel({
+      model: MODEL_NAME,
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'object',
+          properties: {
+            familia: { type: 'string' },
+            descripcion: { type: 'string' },
+            [detallesKey]: esPlanta
+              ? DETALLES_PLANTA_SCHEMA
+              : DETALLES_ANIMAL_SCHEMA,
+          },
+          required: ['familia', 'descripcion', detallesKey],
+        } as unknown as ResponseSchema,
+      },
+    });
+
+    const imagePart = await this.readStoredImage(item.imageFile);
+    const prompt = [
+      `El usuario indica que ${imagePart ? 'esta foto muestra' : 'su identificación es'} ${esPlanta ? 'la planta' : 'el animal'} ${elegida.nombreComun} (${elegida.nombreCientifico}). Tomalo como cierto.`,
+      'Completá familia y una descripción de máximo 2 oraciones, y',
+      esPlanta ? PROMPT_DETALLES_PLANTA : PROMPT_DETALLES_ANIMAL,
+      imagePart
+        ? ''
+        : 'No hay foto: en salud usá "no_determinado" si corresponde.',
+      'Respondé todo en español, en textos cortos.',
+    ].join(' ');
+
+    try {
+      const result = await model.generateContent(
+        imagePart ? [prompt, imagePart] : [prompt],
+      );
+      const parsed = JSON.parse(result.response.text()) as FichaResult;
+
+      return {
+        familia: parsed.familia,
+        descripcion: parsed.descripcion,
+        detalles: this.pickDetalles(
+          item.tipo as IdentificationResult['tipo'],
+          parsed.detallesPlanta,
+          parsed.detallesAnimal,
+        ),
+      };
+    } catch (error) {
+      console.error('Error al pedir la ficha de una alternativa:', error);
+      throw new BadGatewayException(
+        'No pudimos traer la información de esa especie',
+      );
+    }
+  }
+
+  // lee una foto guardada para volver a mandarla a Gemini. null si no hay o no se puede leer.
+  private async readStoredImage(imageFile: string | null) {
+    if (!imageFile) return null;
+
+    const extension = imageFile.split('.').pop() ?? '';
+    const mimeType = Object.keys(STORABLE_IMAGE_EXTENSIONS).find(
+      (key) => STORABLE_IMAGE_EXTENSIONS[key] === extension,
+    );
+    if (!mimeType) return null;
+
+    try {
+      const data = await readFile(join(this.uploadsDir, imageFile));
+      return { inlineData: { data: data.toString('base64'), mimeType } };
+    } catch {
+      return null;
     }
   }
 

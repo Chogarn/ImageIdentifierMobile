@@ -5,11 +5,14 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { IdentificationService } from './identification.service';
 import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
+import { Correction } from './entities/correction.entity';
+import { sanitizeAlternativas } from './identification-detalles';
 
 describe('IdentificationService', () => {
   let service: IdentificationService;
   const repository = {
     softDelete: jest.fn(),
+    save: jest.fn(),
     findOne: jest.fn(),
     count: jest.fn(),
   };
@@ -17,6 +20,11 @@ describe('IdentificationService', () => {
     count: jest.fn(),
     find: jest.fn(),
     findOne: jest.fn(),
+  };
+  const correctionRepository = {
+    count: jest.fn(),
+    create: jest.fn(),
+    save: jest.fn(),
   };
   const config = { get: jest.fn() };
 
@@ -31,6 +39,10 @@ describe('IdentificationService', () => {
         {
           provide: getRepositoryToken(Diagnosis),
           useValue: diagnosisRepository,
+        },
+        {
+          provide: getRepositoryToken(Correction),
+          useValue: correctionRepository,
         },
       ],
     }).compile();
@@ -107,18 +119,152 @@ describe('IdentificationService', () => {
       expect(diagnosisRepository.count).not.toHaveBeenCalled();
     });
 
-    it('el tope diario suma identificaciones y diagnósticos', async () => {
+    it('el tope diario suma identificaciones, diagnósticos y correcciones', async () => {
       repository.findOne.mockResolvedValue({ id: 'id-1', tipo: 'planta' });
       config.get.mockImplementation((key: string) =>
         key === 'GEMINI_DAILY_LIMIT' ? '10' : undefined,
       );
-      repository.count.mockResolvedValue(6);
-      diagnosisRepository.count.mockResolvedValue(4);
+      repository.count.mockResolvedValue(5);
+      diagnosisRepository.count.mockResolvedValue(3);
+      correctionRepository.count.mockResolvedValue(2);
 
-      // 6 + 4 = 10 llega al tope: corta antes de llamar a Gemini.
+      // 5 + 3 + 2 = 10 llega al tope: corta antes de llamar a Gemini.
       await expect(
         service.diagnose('id-1', image, 'image/jpeg', 'user-1'),
       ).rejects.toThrow('límite diario');
+    });
+  });
+
+  describe('chooseAlternative', () => {
+    const base = {
+      id: 'id-1',
+      tipo: 'planta',
+      nombreComun: 'Costilla de Adán',
+      nombreCientifico: 'Monstera deliciosa',
+      familia: 'Araceae',
+      descripcion: 'Hojas grandes con agujeros.',
+      detalles: null,
+      probabilidad: 80,
+      corregida: false,
+    };
+
+    it('si la alternativa ya tiene ficha, la intercambia sin llamar a Gemini', async () => {
+      repository.findOne.mockResolvedValue({
+        ...base,
+        alternativas: [
+          {
+            nombreComun: 'Filodendro',
+            nombreCientifico: 'Philodendron bipinnatifidum',
+            probabilidad: 15,
+            diferencia: 'Hojas cortadas, sin agujeros.',
+            familia: 'Araceae',
+            descripcion: 'Hojas cortadas.',
+            detalles: null,
+          },
+        ],
+      });
+      repository.save.mockImplementation((item: unknown) =>
+        Promise.resolve(item),
+      );
+
+      const result = await service.chooseAlternative('id-1', 0, 'user-1');
+
+      expect(result.nombreCientifico).toBe('Philodendron bipinnatifidum');
+      expect(result.probabilidad).toBe(15);
+      expect(result.corregida).toBe(true);
+      // la que era principal queda como alternativa, con su ficha.
+      expect(result.alternativas).toEqual([
+        expect.objectContaining({
+          nombreCientifico: 'Monstera deliciosa',
+          probabilidad: 80,
+          familia: 'Araceae',
+          diferencia: 'Hojas cortadas, sin agujeros.',
+        }),
+      ]);
+      // no gastó cupo.
+      expect(correctionRepository.save).not.toHaveBeenCalled();
+      expect(repository.count).not.toHaveBeenCalled();
+    });
+
+    it('respeta el tope diario antes de pedir una ficha nueva', async () => {
+      repository.findOne.mockResolvedValue({
+        ...base,
+        alternativas: [
+          {
+            nombreComun: 'Filodendro',
+            nombreCientifico: 'Philodendron bipinnatifidum',
+            probabilidad: 15,
+            diferencia: 'Hojas sin agujeros.',
+          },
+        ],
+      });
+      config.get.mockImplementation((key: string) =>
+        key === 'GEMINI_DAILY_LIMIT' ? '1' : undefined,
+      );
+      repository.count.mockResolvedValue(1);
+      diagnosisRepository.count.mockResolvedValue(0);
+      correctionRepository.count.mockResolvedValue(0);
+
+      await expect(
+        service.chooseAlternative('id-1', 0, 'user-1'),
+      ).rejects.toThrow('límite diario');
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('lanza 400 si la opción no existe', async () => {
+      repository.findOne.mockResolvedValue({ ...base, alternativas: [] });
+
+      await expect(
+        service.chooseAlternative('id-1', 3, 'user-1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('sanitizeAlternativas', () => {
+    it('limpia, ordena, saca la principal y deja como mucho 2', () => {
+      const result = sanitizeAlternativas(
+        [
+          {
+            nombreComun: 'A',
+            nombreCientifico: 'a a',
+            probabilidad: 5,
+            diferencia: 'x',
+          },
+          {
+            nombreComun: 'Principal',
+            nombreCientifico: 'Monstera Deliciosa',
+            probabilidad: 50,
+          },
+          {
+            nombreComun: 'B',
+            nombreCientifico: 'b b',
+            probabilidad: 140.4,
+            diferencia: 'y',
+          },
+          { nombreComun: 'C', nombreCientifico: 'c c', probabilidad: 9 },
+          { nombreComun: 3 },
+        ],
+        'Monstera deliciosa',
+      );
+
+      expect(result).toEqual([
+        {
+          nombreComun: 'B',
+          nombreCientifico: 'b b',
+          probabilidad: 100,
+          diferencia: 'y',
+        },
+        {
+          nombreComun: 'C',
+          nombreCientifico: 'c c',
+          probabilidad: 9,
+          diferencia: '',
+        },
+      ]);
+    });
+
+    it('devuelve [] si Gemini no mandó una lista', () => {
+      expect(sanitizeAlternativas(undefined, 'x')).toEqual([]);
     });
   });
 

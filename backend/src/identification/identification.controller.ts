@@ -11,6 +11,7 @@ import {
   Delete,
   HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Res,
 } from '@nestjs/common';
@@ -122,6 +123,23 @@ export class IdentificationController {
       id,
       file.buffer,
       file.mimetype,
+      req.user.userId,
+    );
+  }
+
+  // "no es esta, es la otra": elige una de las alternativas como especie principal.
+  // Puede llamar a Gemini (cuenta para el tope diario), por eso el mismo límite por minuto.
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post(':id/alternatives/:index')
+  async chooseAlternative(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('index', ParseIntPipe) index: number,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.identificationService.chooseAlternative(
+      id,
+      index,
       req.user.userId,
     );
   }

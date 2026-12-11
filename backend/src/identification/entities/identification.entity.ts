@@ -8,7 +8,10 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
-import type { IdentificationDetalles } from '../identification-detalles';
+import type {
+  Alternativa,
+  IdentificationDetalles,
+} from '../identification-detalles';
 
 // esta es la tabla de identificaciones, que tiene una relación con la tabla de usuarios. Cada identificación pertenece a un usuario y se elimina en cascada si el usuario es eliminado.
 
@@ -34,6 +37,19 @@ export class Identification {
 
   @Column()
   nivelConfianza!: string;
+
+  // 0 a 100: qué tan seguro está Gemini de la especie principal.
+  // null en las identificaciones de antes de que existiera este dato.
+  @Column({ type: 'int', nullable: true })
+  probabilidad!: number | null;
+
+  // otras especies con las que se podría confundir (ver Alternativa).
+  @Column({ type: 'jsonb', nullable: true })
+  alternativas!: Alternativa[] | null;
+
+  // true si el usuario eligió otra especie de las alternativas.
+  @Column({ default: false })
+  corregida!: boolean;
 
   // nombre del archivo de la foto dentro de la carpeta de uploads (ej: "<uuid>.jpeg").
   // null en las identificaciones viejas, de antes de que se guardaran las fotos.

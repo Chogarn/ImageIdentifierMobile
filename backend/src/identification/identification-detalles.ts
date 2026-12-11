@@ -98,3 +98,68 @@ export const DETALLES_ANIMAL_SCHEMA = {
   },
   required: ['habitat', 'alimentacion', 'peligrosidad'],
 };
+
+// otra especie con la que Gemini cree que se podría confundir la foto.
+// familia, descripcion y detalles quedan vacíos hasta que alguien la elige: ahí se
+// piden a Gemini (o vienen de la especie que era la principal antes de corregirla).
+export interface Alternativa {
+  nombreComun: string;
+  nombreCientifico: string;
+  // 0 a 100: qué tan probable es que la foto sea esta especie.
+  probabilidad: number;
+  // una oración sobre cómo distinguirla de la principal.
+  diferencia: string;
+  familia?: string;
+  descripcion?: string;
+  detalles?: IdentificationDetalles | null;
+}
+
+export const ALTERNATIVAS_SCHEMA = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      nombreComun: texto,
+      nombreCientifico: texto,
+      probabilidad: { type: 'integer' },
+      diferencia: texto,
+    },
+    required: ['nombreComun', 'nombreCientifico', 'probabilidad', 'diferencia'],
+  },
+};
+
+// máximo de alternativas que se guardan por identificación.
+export const MAX_ALTERNATIVAS = 2;
+
+// limpia lo que manda Gemini: probabilidad entera entre 0 y 100, sin repetir la
+// principal, ordenadas de más a menos probable y como mucho MAX_ALTERNATIVAS.
+export function sanitizeAlternativas(
+  alternativas: unknown,
+  nombreCientificoPrincipal: string,
+): Alternativa[] {
+  if (!Array.isArray(alternativas)) return [];
+
+  const principal = nombreCientificoPrincipal.trim().toLowerCase();
+
+  return (alternativas as Partial<Alternativa>[])
+    .filter(
+      (alt) =>
+        typeof alt?.nombreComun === 'string' &&
+        typeof alt?.nombreCientifico === 'string' &&
+        alt.nombreCientifico.trim().toLowerCase() !== principal,
+    )
+    .map((alt) => ({
+      nombreComun: alt.nombreComun as string,
+      nombreCientifico: alt.nombreCientifico as string,
+      probabilidad: clampProbabilidad(alt.probabilidad),
+      diferencia: typeof alt.diferencia === 'string' ? alt.diferencia : '',
+    }))
+    .sort((a, b) => b.probabilidad - a.probabilidad)
+    .slice(0, MAX_ALTERNATIVAS);
+}
+
+export function clampProbabilidad(value: unknown): number {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(100, Math.max(0, n));
+}
