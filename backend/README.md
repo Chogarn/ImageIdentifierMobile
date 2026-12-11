@@ -1,6 +1,6 @@
 # ImageIdentifier — Backend
 
-API REST en **NestJS** que usan la app mobile y la web. Maneja usuarios, guarda las fotos y le pide a **Gemini** que identifique plantas y animales.
+API REST en **NestJS** que usa la app mobile. Maneja usuarios, guarda las fotos y le pide a **Gemini** que identifique plantas y animales.
 
 ## Stack
 

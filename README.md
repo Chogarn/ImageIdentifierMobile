@@ -10,7 +10,7 @@
 
 App mobile para **identificar plantas y animales con una foto**, usando IA generativa (Google Gemini). Además de decirte qué es, te da una ficha con cuidados, origen y toxicidad (plantas) o peligrosidad, hábitat y alimentación (animales). Y si una planta se ve mal, podés sacarle una foto de cerca para obtener un **diagnóstico de salud** con causa y tratamiento.
 
-Proyecto full-stack personal: app en **Expo / React Native**, API en **NestJS** con **PostgreSQL**, y una primera versión web en **Next.js**.
+Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS** con **PostgreSQL**.
 
 <!--
 ## Capturas
@@ -35,16 +35,14 @@ Proyecto full-stack personal: app en **Expo / React Native**, API en **NestJS** 
 ```mermaid
 flowchart LR
     M["📱 App mobile<br/>Expo / React Native"] -->|"REST + JWT<br/>multipart (fotos)"| B
-    W["💻 Web<br/>Next.js"] -->|REST + JWT| B
     B["⚙️ API<br/>NestJS"] --> DB[("PostgreSQL<br/>TypeORM")]
     B --> FS[("Fotos en disco")]
     B -->|"imagen + prompt<br/>+ JSON schema"| G["✨ Google Gemini"]
 ```
 
 ```
-backend/    NestJS + TypeORM + Postgres + JWT + Gemini       → ver backend/README.md
-mobile/     Expo + React Native (la app principal)          → ver mobile/README.md
-frontend/   Next.js (primera versión web, paso intermedio)   → ver frontend/README.md
+backend/    NestJS + TypeORM + Postgres + JWT + Gemini   → ver backend/README.md
+mobile/     Expo + React Native                         → ver mobile/README.md
 ```
 
 ## Decisiones técnicas
@@ -95,7 +93,7 @@ cd backend && npm test
 
 ## Lo que aprendí
 
-Empecé el proyecto como web con Next.js y lo porté a mobile para aprender React Native. Algunas cosas que no esperaba:
+Hice este proyecto para aprender desarrollo mobile con React Native. Algunas cosas que no esperaba:
 
 - Navegación en mobile: pestañas y stacks con Expo Router, y por qué el layout raíz tiene que ser un `Stack` para que "volver" funcione como espera el usuario.
 - Cámara, galería y manejo de archivos en el dispositivo, y cómo cambian las APIs entre versiones del SDK de Expo (subir archivos con `FormData` dejó de funcionar como en la web).

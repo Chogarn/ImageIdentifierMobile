@@ -1,12 +1,13 @@
 # ImageIdentifier — notes for AI coding agents
 
-Plant/animal identifier app (Gemini AI). Three parts sharing one backend:
+Plant/animal identifier app (Gemini AI). Two parts:
 
 - `backend/` — NestJS + TypeORM + Postgres + JWT auth + Gemini AI. Source of truth for the API.
-- `frontend/` — Next.js. **This was a learning stepping-stone, not the real target.** Don't proactively port mobile fixes/features here unless the user asks.
-- `mobile/` — Expo + React Native. **This is the actual goal of the project.** Default here when priorities are unclear.
+- `mobile/` — Expo + React Native. The app itself.
 
-Each subfolder may have its own `AGENTS.md`/`CLAUDE.md` with tool-version-specific warnings (Expo, Next.js) — read those before touching code in that folder.
+There used to be a Next.js `frontend/` (a learning stepping-stone). The user removed it on 2026-12-11 because the project is meant to be mobile-only; don't re-add a web client.
+
+Each subfolder may have its own `AGENTS.md`/`CLAUDE.md` with tool-version-specific warnings (Expo) — read those before touching code in that folder.
 
 ## Hard constraint: never let this incur real cost
 
