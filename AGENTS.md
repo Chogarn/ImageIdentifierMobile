@@ -17,7 +17,7 @@ This is the user's personal/learning project. **The Gemini API must never genera
 
 Both sit with margin under Gemini's actual free-tier limits (`gemini-3.1-flash-lite`: ~10-15 req/min, ~1000/day as of Sept 2026 — verify current numbers if this ever needs revisiting, they can change). If asked to raise usage or add features that call Gemini more often, confirm the user is fine with the free-tier margin shrinking before loosening these.
 
-Also in place: `JwtAuthGuard` on all controllers (including `/users`, which has no real implementation yet — guard it anyway before wiring it up for real), `@nestjs/throttler` globally plus tighter per-route limits on `/auth/login`, `/auth/register`, `/identification/identify`, `/identification/:id/diagnose`, a 5MB file-size cap + mimetype check on image uploads.
+Also in place: `JwtAuthGuard` on all controllers except `/auth` (there is no `/users` controller: `UsersModule` only exports the `User` repository; if you add user endpoints, guard them), `@nestjs/throttler` globally plus tighter per-route limits on `/auth/login`, `/auth/register`, `/identification/identify`, `/identification/:id/diagnose`, a 5MB file-size cap + mimetype check on image uploads.
 
 ## Local dev gotchas (discovered by trial, not obvious from the code)
 

@@ -19,6 +19,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { IdentificationService } from './identification.service';
+import type { AuthenticatedRequest } from '../auth/auth-user';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -45,9 +46,7 @@ function sendImage(res: Response, imageFile: string, uploadsDir: string) {
 
 @Controller('identification')
 export class IdentificationController {
-  constructor(
-    private readonly identificationService: IdentificationService,
-  ) {}
+  constructor(private readonly identificationService: IdentificationService) {}
 
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -55,7 +54,10 @@ export class IdentificationController {
   @UseInterceptors(
     FileInterceptor('image', { limits: { fileSize: MAX_IMAGE_BYTES } }),
   )
-  async identify(@UploadedFile() file: Express.Multer.File, @Request() req) {
+  async identify(
+    @UploadedFile() file: Express.Multer.File,
+    @Request() req: AuthenticatedRequest,
+  ) {
     validateImage(file);
 
     return this.identificationService.identify(
@@ -67,13 +69,19 @@ export class IdentificationController {
 
   @UseGuards(JwtAuthGuard)
   @Get('history')
-  async getHistory(@Request() req, @Query('tipo') tipo?: string) {
+  async getHistory(
+    @Request() req: AuthenticatedRequest,
+    @Query('tipo') tipo?: string,
+  ) {
     return this.identificationService.getHistory(req.user.userId, tipo);
   }
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  async getOne(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
+  async getOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
     return this.identificationService.getOne(id, req.user.userId);
   }
 
@@ -84,7 +92,7 @@ export class IdentificationController {
   @Get(':id/image')
   async getImage(
     @Param('id', ParseUUIDPipe) id: string,
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
     @Res() res: Response,
   ) {
     const imageFile = await this.identificationService.getImageFile(
@@ -106,7 +114,7 @@ export class IdentificationController {
   async diagnose(
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFile() file: Express.Multer.File,
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
   ) {
     validateImage(file);
 
@@ -120,7 +128,10 @@ export class IdentificationController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':id/diagnoses')
-  async getDiagnoses(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
+  async getDiagnoses(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
     return this.identificationService.getDiagnoses(id, req.user.userId);
   }
 
@@ -129,7 +140,7 @@ export class IdentificationController {
   @Get('diagnoses/:diagnosisId/image')
   async getDiagnosisImage(
     @Param('diagnosisId', ParseUUIDPipe) diagnosisId: string,
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
     @Res() res: Response,
   ) {
     const imageFile = await this.identificationService.getDiagnosisImageFile(
@@ -143,7 +154,10 @@ export class IdentificationController {
   @UseGuards(JwtAuthGuard)
   @Delete(':id')
   @HttpCode(204)
-  async remove(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
     await this.identificationService.remove(id, req.user.userId);
   }
 }

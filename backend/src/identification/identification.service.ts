@@ -7,7 +7,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, ResponseSchema } from '@google/generative-ai';
 import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -33,7 +33,7 @@ const STORABLE_IMAGE_EXTENSIONS: Record<string, string> = {
   'image/heif': 'heif',
 };
 
-// la interfaz IdentificationResult define la estructura de los datos que se esperan recibir del modelo de IA generativa. 
+// la interfaz IdentificationResult define la estructura de los datos que se esperan recibir del modelo de IA generativa.
 // Esta interfaz asegura que los datos tengan el formato correcto antes de ser guardados en la base de datos.
 export interface IdentificationResult {
   tipo: 'planta' | 'animal' | 'desconocido';
@@ -56,6 +56,8 @@ interface DiagnosisResult {
   urgencia: 'baja' | 'media' | 'alta';
 }
 
+// los esquemas se escriben como JSON plano (lo que recibe Gemini). Los tipos del SDK
+// exigen `format: 'enum'` en los strings con enum, que Gemini no necesita; por eso el cast.
 const DIAGNOSIS_SCHEMA = {
   type: 'object',
   properties: {
@@ -66,7 +68,7 @@ const DIAGNOSIS_SCHEMA = {
     urgencia: { type: 'string', enum: ['baja', 'media', 'alta'] },
   },
   required: ['estado', 'problema', 'causa', 'tratamiento', 'urgencia'],
-};
+} as unknown as ResponseSchema;
 
 // el servicio de identificación es responsable de manejar la lógica relacionada con las identificaciones, incluyendo la comunicación con el modelo de IA generativa y la interacción con la base de datos.
 @Injectable()
@@ -157,7 +159,7 @@ export class IdentificationService {
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {
-          type: 'object' as any,
+          type: 'object',
           properties: {
             tipo: { type: 'string', enum: ['planta', 'animal', 'desconocido'] },
             nombreComun: { type: 'string' },
@@ -176,7 +178,7 @@ export class IdentificationService {
             'descripcion',
             'nivelConfianza',
           ],
-        } as any,
+        } as unknown as ResponseSchema,
       },
     });
 
@@ -187,7 +189,7 @@ export class IdentificationService {
       'Si es un animal, completá detallesAnimal (y no detallesPlanta): hábitat y alimentación en una oración cada uno, y su peligrosidad para las personas con qué hacer si te lo cruzás.',
       'Respondé todo en español, en textos cortos.',
     ].join(' ');
-    // se prepara la imagen para ser enviada al modelo de IA generativa, convirtiéndola a base64 y especificando su tipo MIME. 
+    // se prepara la imagen para ser enviada al modelo de IA generativa, convirtiéndola a base64 y especificando su tipo MIME.
     const imagePart = {
       inlineData: {
         data: imageBuffer.toString('base64'),
@@ -197,9 +199,8 @@ export class IdentificationService {
 
     // se envía el prompt y la imagen al modelo de IA generativa y se espera la respuesta. La respuesta se parsea a un objeto IdentificationResult.
     try {
-      
       const result = await model.generateContent([prompt, imagePart]);
-      const parsed: IdentificationResult = JSON.parse(result.response.text());
+      const parsed = JSON.parse(result.response.text()) as IdentificationResult;
 
       // la foto se guarda recién cuando Gemini respondió bien, para no dejar archivos huérfanos.
       const imageFile = await this.storeImage(imageBuffer, mimeType);
@@ -208,7 +209,11 @@ export class IdentificationService {
 
       const newIdentification = this.identificationRepository.create({
         ...identificacion,
-        detalles: this.pickDetalles(parsed.tipo, detallesPlanta, detallesAnimal),
+        detalles: this.pickDetalles(
+          parsed.tipo,
+          detallesPlanta,
+          detallesAnimal,
+        ),
         imageFile,
         userId,
       });
@@ -221,7 +226,6 @@ export class IdentificationService {
         }
         throw saveError;
       }
-
     } catch (error) {
       console.error('Error en identificación:', error);
       throw new BadGatewayException(
@@ -251,7 +255,7 @@ export class IdentificationService {
       model: 'gemini-3.1-flash-lite',
       generationConfig: {
         responseMimeType: 'application/json',
-        responseSchema: DIAGNOSIS_SCHEMA as any,
+        responseSchema: DIAGNOSIS_SCHEMA,
       },
     });
 
@@ -268,7 +272,7 @@ export class IdentificationService {
         prompt,
         { inlineData: { data: imageBuffer.toString('base64'), mimeType } },
       ]);
-      const parsed: DiagnosisResult = JSON.parse(result.response.text());
+      const parsed = JSON.parse(result.response.text()) as DiagnosisResult;
 
       const imageFile = await this.storeImage(imageBuffer, mimeType);
 
@@ -364,7 +368,7 @@ export class IdentificationService {
     return found.imageFile;
   }
 
-  // el método getHistory recupera el historial de identificaciones de un usuario, opcionalmente filtrando por tipo de identificación.  
+  // el método getHistory recupera el historial de identificaciones de un usuario, opcionalmente filtrando por tipo de identificación.
   async getHistory(userId: string, tipo?: string): Promise<Identification[]> {
     const where: { userId: string; tipo?: string } = { userId };
 
@@ -376,7 +380,6 @@ export class IdentificationService {
       where,
       order: { createdAt: 'DESC' },
     });
-
   }
 
   // el método getOne devuelve una identificación del usuario, o 404 si no existe o no es suya.

@@ -1,56 +1,43 @@
-# Welcome to your Expo app 👋
+# ImageIdentifier — Mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App en **Expo / React Native** para identificar plantas y animales con la cámara. Es la parte principal del proyecto.
 
-## Get started
+## Stack
 
-1. Install dependencies
+Expo SDK 57 · React Native 0.86 · Expo Router (rutas por archivos) · TypeScript · expo-camera · expo-image-picker · expo-image-manipulator · expo-file-system · expo-secure-store · React Native Paper
 
-   ```bash
-   npm install
-   ```
+## Pantallas
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/app/
+├── (auth)/login, register     Login y registro
+├── (tabs)/
+│   ├── index                  Inicio: saludo e identificaciones recientes
+│   ├── health                 Salud: tus plantas y acceso a diagnosticarlas
+│   ├── scan                   Botón central de cámara
+│   ├── collection             Colección con filtros (todas / plantas / animales)
+│   └── profile                Perfil con los datos del usuario y cierre de sesión
+├── camera                     Cámara propia (o elegir de la galería)
+├── identification/[id]        Ficha de una identificación
+└── diagnose/[id]              Diagnóstico de una planta con una foto de cerca
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Cosas interesantes del código
 
-### Other setup steps
+- **`services/photos.ts`**: achica la foto a 1024 px de ancho antes de subirla, para que sea más rápido y gaste menos cuota de Gemini. La sube con la clase `File` de `expo-file-system`, porque en el SDK 57 el `fetch` de Expo ya no acepta el clásico objeto `{ uri, name, type }` en un `FormData`.
+- **`contexts/AuthContext.tsx`**: guarda el JWT en `SecureStore`, que es almacenamiento cifrado del dispositivo. Si el servidor no responde (`ApiError.status === 0`), **no** cierra la sesión: muestra una pantalla para reintentar. Solo un 401 real borra el token.
+- **`components/identification/IdentificationImage.tsx`**: las fotos están detrás de la autenticación, así que se piden con el header `Authorization`.
+- **`app/_layout.tsx`**: el navegador raíz es un `Stack`, no un `Slot`. Así, al abrir la cámara y volver, se vuelve a la pestaña de la que venías.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Correrlo en local
 
-## Learn more
+Necesita el [backend](../backend) corriendo.
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm install
+npx expo start
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Después abrila en un emulador de Android o en Expo Go. La URL del backend está en `src/config/constants.ts`: `10.0.2.2:3001` es la dirección con la que el emulador de Android llega a tu PC. Para un celular físico, poné la IP local de tu PC.
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+> En el emulador, la cámara devuelve una imagen negra (es una limitación del emulador). Para probar la identificación ahí, usá el botón de galería dentro de la cámara.

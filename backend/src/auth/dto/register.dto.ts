@@ -8,27 +8,27 @@ import {
 
 export class RegisterDto {
   @IsNotEmpty()
-    @IsString()
-    nombre!: string;
+  @IsString()
+  nombre!: string;
 
   @IsNotEmpty()
-    @IsString()
-    apellido!: string;
+  @IsString()
+  apellido!: string;
 
   @IsOptional()
   @IsString()
   telefono?: string;
 
   @IsNotEmpty()
-    @IsString()
-    nombreUsuario!: string;
+  @IsString()
+  nombreUsuario!: string;
 
   @IsNotEmpty()
-    @IsEmail()
-    email!: string;
+  @IsEmail()
+  email!: string;
 
   @IsNotEmpty()
-    @IsString()
-    @MinLength(6)
-    password!: string;
+  @IsString()
+  @MinLength(6)
+  password!: string;
 }

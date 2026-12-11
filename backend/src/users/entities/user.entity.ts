@@ -8,26 +8,26 @@ import {
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
-    id!: string;
+  id!: string;
 
   @Column()
-    nombre!: string;
+  nombre!: string;
 
   @Column()
-    apellido!: string;
+  apellido!: string;
 
   @Column({ nullable: true })
-    telefono!: string;
+  telefono!: string;
 
   @Column({ unique: true })
-    nombreUsuario!: string;
+  nombreUsuario!: string;
 
   @Column({ unique: true })
-    email!: string;
+  email!: string;
 
   @Column()
-    password!: string;
+  password!: string;
 
   @CreateDateColumn()
-    createdAt!: Date;
+  createdAt!: Date;
 }
