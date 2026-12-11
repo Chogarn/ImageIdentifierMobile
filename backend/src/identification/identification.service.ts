@@ -215,6 +215,7 @@ export class IdentificationService {
     // se define el prompt que se enviará al modelo de IA generativa. Este prompt indica al modelo que analice la imagen y determine si muestra una planta, un animal o si es desconocido, y que proporcione una descripción breve.
     const prompt = [
       'Analizá la imagen y determiná si muestra una planta o un animal. Si no es ninguna de las dos cosas, usá "desconocido", completá el resto con "No determinado", probabilidad 0, alternativas vacío y no incluyas detallesPlanta ni detallesAnimal. La descripción debe tener máximo 2 oraciones.',
+      'nombreComun (también en cada alternativa): el nombre popular en español con el que se la conoce en Argentina o Latinoamérica (por ejemplo "Costilla de Adán", no "Monstera deliciosa"); nunca repitas el nombre científico. Solo si de verdad no tiene nombre común en español, usá el más difundido en otro idioma.',
       'probabilidad: número entero de 0 a 100 de qué tan seguro estás de la especie.',
       'alternativas: hasta 2 especies del mismo tipo con las que esta foto se podría confundir, cada una con su probabilidad (entero de 0 a 100; la suma con la principal no debe pasar de 100) y en diferencia una oración de cómo distinguirla de la principal. Si estás muy seguro, puede ir vacío.',
       `Si es una planta, ${PROMPT_DETALLES_PLANTA}`,
