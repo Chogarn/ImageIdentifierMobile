@@ -28,7 +28,8 @@ Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS**
   - 🌱 Plantas: salud según la foto, origen, cuidados (riego, luz, temperatura) y toxicidad para personas y mascotas.
   - 🐾 Animales: peligrosidad y qué hacer si te lo cruzás, hábitat y alimentación.
 - **Diagnóstico de plantas**: con una segunda foto de la parte afectada, devuelve el problema, la causa probable, el tratamiento y la urgencia. Queda guardado en la ficha.
-- **Colección personal** con filtros (todas / plantas / animales) y las fotos originales.
+- **Colección personal** con filtros (todas / plantas / animales / mi jardín) y las fotos originales, como lista o en un **mapa** (OpenStreetMap): cada identificación guarda dónde la hiciste si le das permiso de ubicación a la app.
+- **Mi jardín**: marcás las plantas que tenés en casa y la app te recuerda regarlas con notificaciones locales. La frecuencia de riego sugerida viene en la misma llamada a la IA.
 - **Cuentas de usuario** con JWT. Cada usuario ve solo lo suyo.
 
 ## Arquitectura
