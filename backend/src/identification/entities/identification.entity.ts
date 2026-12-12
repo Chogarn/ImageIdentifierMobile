@@ -61,6 +61,14 @@ export class Identification {
   @Column({ type: 'jsonb', nullable: true })
   detalles!: IdentificationDetalles | null;
 
+  // dónde estaba el teléfono al identificar (si el usuario dio permiso de ubicación).
+  // null en las identificaciones viejas y cuando no hubo permiso o GPS.
+  @Column({ type: 'double precision', nullable: true })
+  latitude!: number | null;
+
+  @Column({ type: 'double precision', nullable: true })
+  longitude!: number | null;
+
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })
   user!: User;

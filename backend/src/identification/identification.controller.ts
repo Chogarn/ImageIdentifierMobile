@@ -14,6 +14,7 @@ import {
   ParseIntPipe,
   ParseUUIDPipe,
   Res,
+  Body,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -21,6 +22,7 @@ import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { IdentificationService } from './identification.service';
 import type { AuthenticatedRequest } from '../auth/auth-user';
+import { IdentifyDto } from './dto/identify.dto';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -58,13 +60,23 @@ export class IdentificationController {
   async identify(
     @UploadedFile() file: Express.Multer.File,
     @Request() req: AuthenticatedRequest,
+    @Body() body: IdentifyDto,
   ) {
     validateImage(file);
+
+    // latitud y longitud van juntas: si falta una, la ubicación no sirve.
+    const hasLat = body.latitude !== undefined;
+    if (hasLat !== (body.longitude !== undefined)) {
+      throw new BadRequestException(
+        'latitude y longitude tienen que venir juntas',
+      );
+    }
 
     return this.identificationService.identify(
       file.buffer,
       file.mimetype,
       req.user.userId,
+      hasLat ? { latitude: body.latitude!, longitude: body.longitude! } : null,
     );
   }
 

@@ -176,6 +176,7 @@ export class IdentificationService {
     imageBuffer: Buffer,
     mimeType: string,
     userId: string,
+    location: { latitude: number; longitude: number } | null = null,
   ): Promise<Identification> {
     // corta acá si estamos cerca del free tier de Gemini, antes de gastar una llamada real.
     await this.ensureWithinGeminiFreeTier();
@@ -259,6 +260,8 @@ export class IdentificationService {
           detallesAnimal,
         ),
         imageFile,
+        latitude: location?.latitude ?? null,
+        longitude: location?.longitude ?? null,
         userId,
       });
 

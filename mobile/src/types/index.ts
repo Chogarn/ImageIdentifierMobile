@@ -82,6 +82,9 @@ export interface Identification {
   imageFile?: string | null;
   // null en las identificaciones de antes de que existieran estos datos.
   detalles?: { planta?: DetallesPlanta; animal?: DetallesAnimal } | null;
+  // dónde estaba el teléfono al identificar. null en las viejas o si no hubo permiso.
+  latitude?: number | null;
+  longitude?: number | null;
   createdAt?: string;
 }
 

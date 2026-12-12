@@ -13,12 +13,24 @@ import { AuthGuard } from '../../components/auth/AuthGuard';
 import { Button } from '../../components/ui/Button';
 import { IdentificationImage } from '../../components/identification/IdentificationImage';
 import { WaterBadge } from '../../components/garden/WaterBadge';
+import { CollectionMap } from '../../components/map/CollectionMap';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useIdentifications } from '../../hooks/useIdentifications';
 import { useGarden } from '../../hooks/useGarden';
 import { daysUntilWatering } from '../../services/reminders';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
 
 type Filter = 'todas' | 'planta' | 'animal' | 'jardin';
+type ViewMode = 'lista' | 'mapa';
+
+const VIEWS: {
+  value: ViewMode;
+  icon: 'view-grid-outline' | 'map-outline';
+  label: string;
+}[] = [
+  { value: 'lista', icon: 'view-grid-outline', label: 'Ver como lista' },
+  { value: 'mapa', icon: 'map-outline', label: 'Ver en el mapa' },
+];
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'todas', label: 'Todas' },
@@ -51,6 +63,8 @@ export default function CollectionScreen() {
   // el inicio puede abrir la colección ya filtrada (?tipo=planta).
   const { tipo } = useLocalSearchParams<{ tipo?: string }>();
   const [filter, setFilter] = useState<Filter>(isFilter(tipo) ? tipo : 'todas');
+  // grilla de tarjetas o mapa con un pin por identificación (respeta el filtro).
+  const [view, setView] = useState<ViewMode>('lista');
   const { items, loading, refreshing, error, refresh, retry } =
     useIdentifications();
   const garden = useGarden();
@@ -84,7 +98,30 @@ export default function CollectionScreen() {
   return (
     <AuthGuard>
       <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
-        <Text style={styles.title}>Tu colección</Text>
+        <View style={styles.header}>
+          <Text style={styles.title}>Tu colección</Text>
+          <View style={styles.toggle}>
+            {VIEWS.map((v) => {
+              const active = v.value === view;
+              return (
+                <Pressable
+                  key={v.value}
+                  accessibilityRole="button"
+                  accessibilityLabel={v.label}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setView(v.value)}
+                  style={[styles.toggleItem, active && styles.toggleActive]}
+                >
+                  <MaterialCommunityIcons
+                    name={v.icon}
+                    size={18}
+                    color={active ? COLORS.white : COLORS.textSecondary}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
         <View style={styles.filters}>
           {FILTERS.map((f) => {
@@ -111,6 +148,13 @@ export default function CollectionScreen() {
           <View style={styles.center}>
             <ActivityIndicator size="large" color={COLORS.primary} />
           </View>
+        ) : view === 'mapa' && visible.length > 0 ? (
+          <CollectionMap
+            items={visible}
+            onOpen={(id) =>
+              router.push({ pathname: '/identification/[id]', params: { id } })
+            }
+          />
         ) : (
           // la lista se dibuja siempre (también vacía) para que funcione el pull-to-refresh.
           <FlatList
@@ -195,11 +239,30 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+  },
   title: {
     fontSize: 26,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    paddingHorizontal: 20,
+  },
+  toggle: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surfaceMuted,
+    borderRadius: 999,
+    padding: 3,
+  },
+  toggleItem: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  toggleActive: {
+    backgroundColor: COLORS.primary,
   },
   filters: {
     flexDirection: 'row',

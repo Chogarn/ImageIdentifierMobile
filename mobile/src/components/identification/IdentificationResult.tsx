@@ -8,6 +8,7 @@ import { IdentificationImage } from './IdentificationImage';
 import { IdentificationDetails } from './IdentificationDetails';
 import { AlternativesPicker } from './AlternativesPicker';
 import { GardenCard } from '../garden/GardenCard';
+import { LocationCard } from '../map/LocationCard';
 import { formatDate } from '../../hooks/useIdentifications';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
 import type { Identification } from '../../types';
@@ -120,6 +121,8 @@ export function IdentificationResult({
             )}
 
             {item.tipo === 'planta' && <GardenCard item={item} />}
+
+            <LocationCard item={item} />
 
             <View style={styles.facts}>
               <View style={styles.fact}>

@@ -67,9 +67,17 @@ export async function shrinkIfNeeded(photo: {
 
 // sube una foto al backend. En Expo SDK 57 hay que usar File de expo-file-system
 // (el clásico { uri, name, type } tira "Unsupported FormDataPart implementation").
-export function uploadPhoto<T>(endpoint: string, uri: string): Promise<T> {
+// fields: campos de texto que viajan junto con la foto (ej: latitude y longitude).
+export function uploadPhoto<T>(
+  endpoint: string,
+  uri: string,
+  fields: Record<string, string> = {},
+): Promise<T> {
   const formData = new FormData();
   formData.append('image', new File(uri), 'foto.jpg');
+  for (const [key, value] of Object.entries(fields)) {
+    formData.append(key, value);
+  }
 
   return apiClient<T>(endpoint, { method: 'POST', body: formData });
 }

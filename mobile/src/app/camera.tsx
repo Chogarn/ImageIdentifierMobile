@@ -10,6 +10,7 @@ import { Button } from '../components/ui/Button';
 import { IdentificationResult } from '../components/identification/IdentificationResult';
 import { CameraCapture } from '../components/camera/CameraCapture';
 import { pickPhoto, uploadPhoto, type PhotoSource } from '../services/photos';
+import { getCurrentCoords } from '../services/location';
 import { COLORS } from '../config/constants';
 import type { Identification } from '../types';
 
@@ -76,9 +77,18 @@ export default function CameraScreen() {
     setLoading(true);
     setError(null);
     try {
+      // dónde está el teléfono, para el mapa de la colección. La primera vez pide
+      // permiso; si no lo da (o no hay GPS), se identifica igual, sin ubicación.
+      const coords = await getCurrentCoords();
       const data = await uploadPhoto<Identification>(
         '/identification/identify',
         imageUri,
+        coords
+          ? {
+              latitude: String(coords.latitude),
+              longitude: String(coords.longitude),
+            }
+          : {},
       );
       setResult(data);
     } catch (err) {

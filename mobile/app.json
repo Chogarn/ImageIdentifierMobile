@@ -49,6 +49,12 @@
         {
           "color": "#3B6D11"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Guardamos dónde hiciste cada identificación para mostrarla en el mapa de tu colección."
+        }
       ]
     ],
     "experiments": {
