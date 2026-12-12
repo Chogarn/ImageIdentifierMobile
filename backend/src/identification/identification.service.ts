@@ -64,7 +64,7 @@ interface FichaResult {
 
 // instrucciones de las fichas, compartidas por identify y chooseAlternative.
 const PROMPT_DETALLES_PLANTA =
-  'completá detallesPlanta (y no detallesAnimal): origen en una oración (de qué región es nativa y en qué ambiente crece); cuidados prácticos y breves (riego, luz, temperatura y un consejo); salud según lo que SE VE en la foto (hojas amarillas, manchas, plagas, etc.): si no se ve ningún problema usá "sana", si la foto no permite evaluarlo usá "no_determinado", y en problema y tratamiento escribí una oración corta (o "Ninguno" si está sana); y si es tóxica para personas o mascotas.';
+  'completá detallesPlanta (y no detallesAnimal): origen en una oración (de qué región es nativa y en qué ambiente crece); cuidados prácticos y breves (riego, luz, temperatura y un consejo), y en diasRiego un número entero de cada cuántos días regarla en interior en condiciones normales (entre 1 y 30); salud según lo que SE VE en la foto (hojas amarillas, manchas, plagas, etc.): si no se ve ningún problema usá "sana", si la foto no permite evaluarlo usá "no_determinado", y en problema y tratamiento escribí una oración corta (o "Ninguno" si está sana); y si es tóxica para personas o mascotas.';
 const PROMPT_DETALLES_ANIMAL =
   'completá detallesAnimal (y no detallesPlanta): hábitat y alimentación en una oración cada uno, y su peligrosidad para las personas con qué hacer si te lo cruzás.';
 

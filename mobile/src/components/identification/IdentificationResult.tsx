@@ -7,6 +7,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { IdentificationImage } from './IdentificationImage';
 import { IdentificationDetails } from './IdentificationDetails';
 import { AlternativesPicker } from './AlternativesPicker';
+import { GardenCard } from '../garden/GardenCard';
 import { formatDate } from '../../hooks/useIdentifications';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
 import type { Identification } from '../../types';
@@ -117,6 +118,8 @@ export function IdentificationResult({
             {onItemChange && (
               <AlternativesPicker item={item} onChange={onItemChange} />
             )}
+
+            {item.tipo === 'planta' && <GardenCard item={item} />}
 
             <View style={styles.facts}>
               <View style={styles.fact}>

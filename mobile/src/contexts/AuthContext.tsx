@@ -13,6 +13,7 @@ import {
   setToken,
   removeToken,
 } from '../services/api';
+import { clearReminders } from '../services/reminders';
 import type { User, RegisterData, LoginResponse } from '../types';
 
 interface AuthState {
@@ -128,6 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await removeToken();
+    // los avisos de riego son de este usuario: no deben llegarle a quien entre después.
+    await clearReminders().catch(() => {});
     dispatch({ type: 'LOGOUT' });
   };
 

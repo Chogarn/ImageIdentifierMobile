@@ -8,6 +8,7 @@ import { AppService } from './app.service';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { IdentificationModule } from './identification/identification.module';
+import { GardenModule } from './garden/garden.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { IdentificationModule } from './identification/identification.module';
     UsersModule,
     AuthModule,
     IdentificationModule,
+    GardenModule,
   ],
   controllers: [AppController],
   providers: [

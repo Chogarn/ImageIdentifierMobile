@@ -12,15 +12,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthGuard } from '../../components/auth/AuthGuard';
 import { Button } from '../../components/ui/Button';
 import { IdentificationImage } from '../../components/identification/IdentificationImage';
+import { WaterBadge } from '../../components/garden/WaterBadge';
 import { useIdentifications } from '../../hooks/useIdentifications';
+import { useGarden } from '../../hooks/useGarden';
+import { daysUntilWatering } from '../../services/reminders';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
 
-type Filter = 'todas' | 'planta' | 'animal';
+type Filter = 'todas' | 'planta' | 'animal' | 'jardin';
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'todas', label: 'Todas' },
   { value: 'planta', label: 'Plantas' },
   { value: 'animal', label: 'Animales' },
+  { value: 'jardin', label: 'Mi jardín' },
 ];
 
 const PADDING = 20;
@@ -30,6 +34,8 @@ const EMPTY_TEXT: Record<Filter, string> = {
   todas: 'Tocá el botón de la cámara para hacer tu primera identificación.',
   planta: 'Todavía no identificaste ninguna planta.',
   animal: 'Todavía no identificaste ningún animal.',
+  jardin:
+    'Abrí una planta de tu colección y tocá "Agregar a mi jardín" para que te avisemos cuándo regarla.',
 };
 
 function isFilter(value: unknown): value is Filter {
@@ -47,6 +53,7 @@ export default function CollectionScreen() {
   const [filter, setFilter] = useState<Filter>(isFilter(tipo) ? tipo : 'todas');
   const { items, loading, refreshing, error, refresh, retry } =
     useIdentifications();
+  const garden = useGarden();
 
   // si la pestaña ya estaba abierta y el inicio la vuelve a abrir con otro ?tipo,
   // se ajusta el filtro durante el render (sin useEffect, que haría un render de más).
@@ -56,8 +63,23 @@ export default function CollectionScreen() {
     if (isFilter(tipo)) setFilter(tipo);
   }
 
+  // "Mi jardín": las plantas que tiene en casa, primero las que ya toca regar.
   const visible =
-    filter === 'todas' ? items : items.filter((item) => item.tipo === filter);
+    filter === 'todas'
+      ? items
+      : filter === 'jardin'
+        ? items
+            .filter((item) => garden.byIdentification(item.id))
+            .sort(
+              (a, b) =>
+                daysUntilWatering(garden.byIdentification(a.id)!) -
+                daysUntilWatering(garden.byIdentification(b.id)!),
+            )
+        : items.filter((item) => item.tipo === filter);
+
+  const refreshAll = async () => {
+    await Promise.all([refresh(), garden.reload()]);
+  };
 
   return (
     <AuthGuard>
@@ -75,7 +97,9 @@ export default function CollectionScreen() {
                 onPress={() => setFilter(f.value)}
                 style={[styles.chip, active && styles.chipActive]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                >
                   {f.label}
                 </Text>
               </Pressable>
@@ -98,7 +122,7 @@ export default function CollectionScreen() {
               visible.length === 0 ? styles.emptyList : styles.grid
             }
             refreshing={refreshing}
-            onRefresh={refresh}
+            onRefresh={refreshAll}
             ListEmptyComponent={
               <View style={styles.center}>
                 {error ? (
@@ -116,41 +140,49 @@ export default function CollectionScreen() {
                 )}
               </View>
             }
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() =>
-                  router.push({
-                    pathname: '/identification/[id]',
-                    params: { id: item.id },
-                  })
-                }
-                style={({ pressed }) => [
-                  styles.card,
-                  { width: cardWidth },
-                  pressed && styles.cardPressed,
-                ]}
-              >
-                <IdentificationImage
-                  item={item}
-                  style={styles.cardImage}
-                  iconSize={36}
-                />
-                <View style={styles.cardBody}>
-                  <Text style={styles.cardTitle} numberOfLines={1}>
-                    {item.nombreComun}
-                  </Text>
-                  <Text style={styles.cardSubtitle} numberOfLines={1}>
-                    {item.nombreCientifico}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.typeDot,
-                    { backgroundColor: TIPO_STYLE[item.tipo]?.strong },
+            renderItem={({ item }) => {
+              const plant = garden.byIdentification(item.id);
+              return (
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/identification/[id]',
+                      params: { id: item.id },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.card,
+                    { width: cardWidth },
+                    pressed && styles.cardPressed,
                   ]}
-                />
-              </Pressable>
-            )}
+                >
+                  <IdentificationImage
+                    item={item}
+                    style={styles.cardImage}
+                    iconSize={36}
+                  />
+                  <View style={styles.cardBody}>
+                    <Text style={styles.cardTitle} numberOfLines={1}>
+                      {item.nombreComun}
+                    </Text>
+                    <Text style={styles.cardSubtitle} numberOfLines={1}>
+                      {item.nombreCientifico}
+                    </Text>
+                    {plant && (
+                      <View style={styles.cardBadge}>
+                        <WaterBadge plant={plant} compact />
+                      </View>
+                    )}
+                  </View>
+                  <View
+                    style={[
+                      styles.typeDot,
+                      { backgroundColor: TIPO_STYLE[item.tipo]?.strong },
+                    ]}
+                  />
+                </Pressable>
+              );
+            }}
           />
         )}
       </View>
@@ -245,6 +277,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.textPrimary,
+  },
+  cardBadge: {
+    marginTop: 6,
   },
   cardSubtitle: {
     fontSize: 12,

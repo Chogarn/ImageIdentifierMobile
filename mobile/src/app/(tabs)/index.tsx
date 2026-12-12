@@ -16,9 +16,12 @@ import {
   formatRelativeDate,
   useIdentifications,
 } from '../../hooks/useIdentifications';
+import { useGarden } from '../../hooks/useGarden';
+import { isDue } from '../../services/reminders';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
 
 const RECENT_COUNT = 5;
+const WATER_TEXT = '#633806';
 const TIPOS = ['planta', 'animal'] as const;
 
 function greeting() {
@@ -35,7 +38,14 @@ export default function HomeScreen() {
   const { items, loading, refreshing, error, refresh, retry } =
     useIdentifications();
 
+  const garden = useGarden();
+
   const recent = items.slice(0, RECENT_COUNT);
+  const toWater = garden.plants.filter(isDue).length;
+
+  const refreshAll = async () => {
+    await Promise.all([refresh(), garden.reload()]);
+  };
 
   return (
     <AuthGuard>
@@ -45,7 +55,7 @@ export default function HomeScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={refresh}
+            onRefresh={refreshAll}
             colors={[COLORS.primary]}
           />
         }
@@ -91,6 +101,24 @@ export default function HomeScreen() {
             );
           })}
         </View>
+
+        {toWater > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/collection?tipo=jardin')}
+            style={({ pressed }) => [styles.water, pressed && styles.pressed]}
+          >
+            <MaterialCommunityIcons
+              name="water-outline"
+              size={20}
+              color={WATER_TEXT}
+            />
+            <Text style={styles.waterText}>
+              Hoy toca regar {toWater} {toWater === 1 ? 'planta' : 'plantas'}
+            </Text>
+            <Text style={styles.waterLink}>Ver</Text>
+          </Pressable>
+        )}
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Recientes</Text>
@@ -188,6 +216,28 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
+  },
+  water: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FAEEDA',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: -8,
+    marginBottom: 24,
+  },
+  waterText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: WATER_TEXT,
+  },
+  waterLink: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: WATER_TEXT,
   },
   stats: {
     flexDirection: 'row',

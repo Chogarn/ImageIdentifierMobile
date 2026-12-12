@@ -29,6 +29,8 @@ export interface DetallesPlanta {
     luz: string;
     temperatura: string;
     consejo: string;
+    // cada cuántos días regarla, según Gemini. Falta en las identificaciones viejas.
+    diasRiego?: number;
   };
   salud: {
     estado: 'sana' | 'posible_problema' | 'no_determinado';
@@ -94,4 +96,24 @@ export interface Diagnosis {
   urgencia: 'baja' | 'media' | 'alta';
   imageFile?: string | null;
   createdAt: string;
+}
+
+// una planta de "Mi jardín" (misma forma que backend/src/garden/entities/garden-plant.entity.ts).
+export interface GardenPlant {
+  id: string;
+  identificationId: string;
+  intervalDays: number;
+  lastWateredAt: string;
+  // hora del aviso, en la hora local del celular.
+  reminderHour: number;
+  reminderMinute: number;
+  // viene en GET /garden (no en las respuestas de agregar/editar/regar).
+  identification?: Pick<Identification, 'id' | 'nombreComun' | 'nombreCientifico'>;
+}
+
+export interface GardenPlantInput {
+  intervalDays?: number;
+  lastWateredAt?: string;
+  reminderHour?: number;
+  reminderMinute?: number;
 }

@@ -9,6 +9,9 @@ export interface DetallesPlanta {
     luz: string;
     temperatura: string;
     consejo: string;
+    // cada cuántos días conviene regarla (sugerencia para "Mi jardín").
+    // falta en las identificaciones de antes de que existiera este dato.
+    diasRiego?: number;
   };
   salud: {
     // lo que se ve en la foto; "no_determinado" si la foto no permite saberlo.
@@ -51,8 +54,9 @@ export const DETALLES_PLANTA_SCHEMA = {
         luz: texto,
         temperatura: texto,
         consejo: texto,
+        diasRiego: { type: 'integer' },
       },
-      required: ['riego', 'luz', 'temperatura', 'consejo'],
+      required: ['riego', 'luz', 'temperatura', 'consejo', 'diasRiego'],
     },
     salud: {
       type: 'object',

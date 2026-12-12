@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -25,6 +26,24 @@ function RootLayoutNav() {
       router.replace('/' as any);
     }
   }, [isAuthenticated, loading, connectionError, segments, router]);
+
+  // al tocar un aviso de riego, abre la ficha de esa planta (también si la app estaba cerrada).
+  const lastNotification = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!isAuthenticated || !lastNotification) return;
+    if (
+      lastNotification.actionIdentifier !==
+      Notifications.DEFAULT_ACTION_IDENTIFIER
+    ) {
+      return;
+    }
+    const id = lastNotification.notification.request.content.data
+      ?.identificationId;
+    if (typeof id !== 'string') return;
+    // se limpia para no volver a abrirla cada vez que se monta el layout.
+    Notifications.clearLastNotificationResponseAsync();
+    router.push({ pathname: '/identification/[id]', params: { id } });
+  }, [isAuthenticated, lastNotification, router]);
 
   if (loading) {
     return <LoadingScreen />;
