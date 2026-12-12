@@ -23,17 +23,24 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { IdentificationService } from './identification.service';
 import type { AuthenticatedRequest } from '../auth/auth-user';
 import { IdentifyDto } from './dto/identify.dto';
+import { detectImageType, type ImageMimeType } from './image-type';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-function validateImage(file?: Express.Multer.File) {
+// devuelve el tipo real de la foto, leído de sus bytes (el mimetype que manda el cliente no se usa).
+function validateImage(file?: Express.Multer.File): ImageMimeType {
   if (!file) {
     throw new BadRequestException('No se recibió ninguna imagen');
   }
 
-  if (!file.mimetype.startsWith('image/')) {
-    throw new BadRequestException('El archivo debe ser una imagen');
+  const mimeType = detectImageType(file.buffer);
+  if (!mimeType) {
+    throw new BadRequestException(
+      'El archivo debe ser una imagen JPEG, PNG, WebP o HEIC',
+    );
   }
+
+  return mimeType;
 }
 
 // manda una foto guardada en uploads. Las fotos no cambian nunca: el teléfono puede cachearlas.
@@ -62,7 +69,7 @@ export class IdentificationController {
     @Request() req: AuthenticatedRequest,
     @Body() body: IdentifyDto,
   ) {
-    validateImage(file);
+    const mimeType = validateImage(file);
 
     // latitud y longitud van juntas: si falta una, la ubicación no sirve.
     const hasLat = body.latitude !== undefined;
@@ -74,7 +81,7 @@ export class IdentificationController {
 
     return this.identificationService.identify(
       file.buffer,
-      file.mimetype,
+      mimeType,
       req.user.userId,
       hasLat ? { latitude: body.latitude!, longitude: body.longitude! } : null,
     );
@@ -129,12 +136,12 @@ export class IdentificationController {
     @UploadedFile() file: Express.Multer.File,
     @Request() req: AuthenticatedRequest,
   ) {
-    validateImage(file);
+    const mimeType = validateImage(file);
 
     return this.identificationService.diagnose(
       id,
       file.buffer,
-      file.mimetype,
+      mimeType,
       req.user.userId,
     );
   }

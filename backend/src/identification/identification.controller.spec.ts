@@ -6,13 +6,20 @@ import type { AuthenticatedRequest } from '../auth/auth-user';
 import { IdentifyDto } from './dto/identify.dto';
 import { IdentificationController } from './identification.controller';
 import { IdentificationService } from './identification.service';
+import { detectImageType } from './image-type';
+
+// los primeros bytes de un JPEG real, seguidos de relleno.
+const JPEG_BYTES = Buffer.concat([
+  Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  Buffer.alloc(16),
+]);
 
 describe('IdentificationController', () => {
   let controller: IdentificationController;
   const identify = jest.fn().mockResolvedValue({ id: 'nueva' });
 
   const file = {
-    buffer: Buffer.from('foto'),
+    buffer: JPEG_BYTES,
     mimetype: 'image/jpeg',
   } as Express.Multer.File;
   const req = { user: { userId: 'u1' } } as AuthenticatedRequest;
@@ -49,6 +56,26 @@ describe('IdentificationController', () => {
     });
   });
 
+  it('rechaza un archivo que dice ser imagen pero no lo es', async () => {
+    const fake = {
+      buffer: Buffer.from('<html><script>alert(1)</script></html>'),
+      mimetype: 'image/jpeg',
+    } as Express.Multer.File;
+    await expect(controller.identify(fake, req, {})).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(identify).not.toHaveBeenCalled();
+  });
+
+  it('usa el tipo real de la foto, no el que manda el cliente', async () => {
+    const mislabeled = {
+      buffer: JPEG_BYTES,
+      mimetype: 'image/png',
+    } as Express.Multer.File;
+    await controller.identify(mislabeled, req, {});
+    expect(identify).toHaveBeenCalledWith(JPEG_BYTES, 'image/jpeg', 'u1', null);
+  });
+
   it('rechaza una coordenada sola', async () => {
     await expect(
       controller.identify(file, req, { latitude: -34.6 }),
@@ -73,5 +100,35 @@ describe('IdentifyDto', () => {
   it('rechaza coordenadas fuera de rango', () => {
     expect(errorsFor({ latitude: '91', longitude: '0' })).toHaveLength(1);
     expect(errorsFor({ latitude: '0', longitude: '-181' })).toHaveLength(1);
+  });
+});
+
+describe('detectImageType', () => {
+  const withPadding = (head: Buffer) => Buffer.concat([head, Buffer.alloc(16)]);
+
+  it('reconoce los formatos que acepta Gemini', () => {
+    expect(detectImageType(JPEG_BYTES)).toBe('image/jpeg');
+    expect(
+      detectImageType(
+        withPadding(
+          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        ),
+      ),
+    ).toBe('image/png');
+    expect(detectImageType(withPadding(Buffer.from('RIFF\0\0\0\0WEBP')))).toBe(
+      'image/webp',
+    );
+    expect(
+      detectImageType(withPadding(Buffer.from('\0\0\0\x18ftypheic'))),
+    ).toBe('image/heic');
+    expect(
+      detectImageType(withPadding(Buffer.from('\0\0\0\x18ftypmif1'))),
+    ).toBe('image/heif');
+  });
+
+  it('rechaza lo demás (svg, gif, texto, archivos cortos)', () => {
+    expect(detectImageType(withPadding(Buffer.from('<svg xmlns=')))).toBeNull();
+    expect(detectImageType(withPadding(Buffer.from('GIF89a')))).toBeNull();
+    expect(detectImageType(Buffer.from([0xff, 0xd8]))).toBeNull();
   });
 });

@@ -41,8 +41,9 @@ export default function RegisterScreen() {
       return;
     }
 
-    if (form.password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres');
+    // mismos límites que valida el backend (RegisterDto).
+    if (form.password.length < 8 || form.password.length > 72) {
+      setError('La contraseña debe tener entre 8 y 72 caracteres');
       setSnackVisible(true);
       return;
     }

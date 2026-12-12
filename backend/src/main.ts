@@ -1,11 +1,17 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  app.enableCors();
+  // cabeceras de seguridad (ej: X-Content-Type-Options: nosniff, para que nadie
+  // interprete una foto servida como si fuera otra cosa).
+  app.use(helmet());
+
+  // sin app.enableCors(): CORS es una regla de los navegadores y el único cliente es la app
+  // nativa, que no la aplica. Sin CORS, ninguna página web puede llamar a esta API desde un navegador.
 
   app.useGlobalPipes(
     new ValidationPipe({

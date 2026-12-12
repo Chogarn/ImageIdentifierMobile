@@ -28,8 +28,8 @@ import {
   type IdentificationDetalles,
 } from './identification-detalles';
 
-// formatos de foto que se guardan en disco. Otros tipos (ej: svg) se identifican igual,
-// pero no se guardan: servirlos de vuelta podría ser inseguro.
+// formatos de foto que se guardan en disco. El controller ya rechaza todo lo que no sea uno
+// de estos (mirando los bytes, ver image-type.ts); esto queda como segunda barrera.
 const STORABLE_IMAGE_EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpeg',
   'image/png': 'png',

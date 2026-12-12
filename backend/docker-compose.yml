@@ -1,16 +1,17 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:16
     container_name: image_identifier_db
     restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: image_identifier_mobile
+      # usuario, contraseña y base salen de .env (los mismos que usa el backend).
+      # La contraseña solo se aplica al crear el volumen por primera vez.
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+      POSTGRES_DB: ${DB_NAME:-image_identifier_mobile}
     ports:
-      - "5433:5432"
+      # solo localhost: sin el 127.0.0.1, Docker abre el puerto a toda la red (ej: el Wi-Fi).
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
