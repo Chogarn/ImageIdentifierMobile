@@ -6,6 +6,7 @@ import {
   useCallback,
   type ReactNode,
 } from 'react';
+import { Image } from 'expo-image';
 import {
   ApiError,
   apiClient,
@@ -39,6 +40,17 @@ interface AuthContextType extends AuthState {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// borra lo que quedó del usuario en el teléfono: el token, los avisos de riego (no deben
+// llegarle a quien entre después) y las fotos que expo-image guardó en disco y en memoria.
+async function clearSession() {
+  await removeToken();
+  await Promise.all([
+    clearReminders().catch(() => {}),
+    Image.clearDiskCache().catch(() => {}),
+    Image.clearMemoryCache().catch(() => {}),
+  ]);
+}
 
 function authReducer(state: AuthState, action: AuthAction): AuthState {
   switch (action.type) {
@@ -87,7 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'CONNECTION_ERROR', payload: { token: jwt } });
         return;
       }
-      await removeToken();
+      // token vencido o inválido: la sesión terminó, igual que en logout.
+      await clearSession();
       dispatch({ type: 'LOGOUT' });
     }
   }, []);
@@ -128,9 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    await removeToken();
-    // los avisos de riego son de este usuario: no deben llegarle a quien entre después.
-    await clearReminders().catch(() => {});
+    await clearSession();
     dispatch({ type: 'LOGOUT' });
   };
 

@@ -7,6 +7,13 @@ import type { Identification } from '../../types';
 // OpenStreetMap pide que cada app se identifique al pedir mosaicos.
 const USER_AGENT = 'ImageIdentifierMobile/1.0 (app personal de aprendizaje)';
 
+// huellas (hash SHA-256) de Leaflet 1.9.4, las mismas que publica leafletjs.com/download.html.
+// Si el CDN sirviera un archivo distinto (ej: modificado por un atacante), el WebView no lo
+// carga y el mapa queda gris, en vez de correr código ajeno con las ubicaciones del usuario.
+// Si se actualiza Leaflet, hay que cambiar la versión de las URLs y estas dos huellas juntas.
+const LEAFLET_CSS_SRI = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+const LEAFLET_JS_SRI = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+
 export interface MapPinData {
   id: string;
   latitude: number;
@@ -30,8 +37,10 @@ function buildHtml(interactive: boolean) {
   return `<!DOCTYPE html>
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+  integrity="${LEAFLET_CSS_SRI}" crossorigin="">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+  integrity="${LEAFLET_JS_SRI}" crossorigin=""></script>
 <style>
   html, body, #map { margin: 0; height: 100%; background: ${COLORS.surfaceMuted}; }
   .pin { display: flex; align-items: center; justify-content: center; border-radius: 50%;
