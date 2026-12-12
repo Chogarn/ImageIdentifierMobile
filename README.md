@@ -61,7 +61,7 @@ mobile/     Expo + React Native                         → ver mobile/README.md
 
 **Sesión resistente a cortes de red.** Si el servidor no responde, la app conserva el token y ofrece reintentar en vez de desloguear al usuario. Solo un `401` real cierra la sesión.
 
-**Seguridad básica.** Contraseñas con bcrypt, rate limiting global y más estricto en login, registro e IA, imágenes de 5 MB como máximo con validación de tipo, y el token guardado en almacenamiento cifrado del dispositivo (`expo-secure-store`).
+**Seguridad básica.** Contraseñas con bcrypt, cada dato filtrado por el usuario del token (nadie ve lo de otro), rate limiting global y más estricto en login, registro e IA, imágenes de 5 MB como máximo cuyo tipo se verifica por sus primeros bytes (no por lo que dice el cliente), cabeceras de seguridad con `helmet`, largos máximos en todos los campos, Postgres publicado solo en localhost, y el token guardado en almacenamiento cifrado del dispositivo (`expo-secure-store`).
 
 ## Correrlo en local
 
