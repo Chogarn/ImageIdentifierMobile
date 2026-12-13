@@ -26,6 +26,14 @@ export class ApiError extends Error {
   }
 }
 
+// lo registra AuthContext: cuando una petición cualquiera recibe 401, cierra la sesión
+// y la app vuelve al login (sin esto el usuario quedaba "adentro" con todo fallando).
+let onSessionExpired: (() => void) | null = null;
+
+export function setSessionExpiredHandler(handler: (() => void) | null) {
+  onSessionExpired = handler;
+}
+
 interface RequestOptions extends Omit<RequestInit, 'headers'> {
   headers?: Record<string, string>;
 }
@@ -67,6 +75,7 @@ export async function apiClient<T = unknown>(
   // contraseña mal) es un error normal y se muestra el mensaje del backend.
   if (response.status === 401 && token) {
     await removeToken();
+    onSessionExpired?.();
     throw new ApiError('Sesión expirada. Inicia sesión de nuevo.', 401);
   }
 

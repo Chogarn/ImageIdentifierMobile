@@ -13,6 +13,7 @@ import {
   getToken,
   setToken,
   removeToken,
+  setSessionExpiredHandler,
 } from '../services/api';
 import { clearReminders } from '../services/reminders';
 import type { User, RegisterData, LoginResponse } from '../types';
@@ -103,6 +104,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await clearSession();
       dispatch({ type: 'LOGOUT' });
     }
+  }, []);
+
+  // token vencido en medio del uso (cualquier pantalla): misma salida que logout.
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      clearSession().finally(() => dispatch({ type: 'LOGOUT' }));
+    });
+    return () => setSessionExpiredHandler(null);
   }, []);
 
   useEffect(() => {
