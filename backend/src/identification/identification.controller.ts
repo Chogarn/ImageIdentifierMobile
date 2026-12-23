@@ -172,6 +172,13 @@ export class IdentificationController {
     return this.identificationService.getDiagnoses(id, req.user.userId);
   }
 
+  // para la pantalla Salud: el último diagnóstico de cada planta. No llama a Gemini.
+  @UseGuards(JwtAuthGuard)
+  @Get('diagnoses/latest')
+  async getLatestDiagnoses(@Request() req: AuthenticatedRequest) {
+    return this.identificationService.getLatestDiagnoses(req.user.userId);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 300, ttl: 60000 } })
   @Get('diagnoses/:diagnosisId/image')

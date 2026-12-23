@@ -20,6 +20,7 @@ describe('IdentificationService', () => {
     count: jest.fn(),
     find: jest.fn(),
     findOne: jest.fn(),
+    createQueryBuilder: jest.fn(),
   };
   const correctionRepository = {
     count: jest.fn(),
@@ -265,6 +266,32 @@ describe('IdentificationService', () => {
 
     it('devuelve [] si Gemini no mandó una lista', () => {
       expect(sanitizeAlternativas(undefined, 'x')).toEqual([]);
+    });
+  });
+
+  describe('getLatestDiagnoses', () => {
+    it('pide uno por planta, el más nuevo, solo del usuario', async () => {
+      const rows = [{ id: 'd-1' }];
+      const query = {
+        distinctOn: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue(rows),
+      };
+      diagnosisRepository.createQueryBuilder.mockReturnValue(query);
+
+      await expect(service.getLatestDiagnoses('user-1')).resolves.toBe(rows);
+      expect(query.distinctOn).toHaveBeenCalledWith([
+        'diagnosis.identificationId',
+      ]);
+      expect(query.where).toHaveBeenCalledWith('diagnosis.userId = :userId', {
+        userId: 'user-1',
+      });
+      expect(query.addOrderBy).toHaveBeenCalledWith(
+        'diagnosis.createdAt',
+        'DESC',
+      );
     });
   });
 

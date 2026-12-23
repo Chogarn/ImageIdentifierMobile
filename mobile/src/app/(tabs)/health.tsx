@@ -1,46 +1,67 @@
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { SectionList, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthGuard } from '../../components/auth/AuthGuard';
 import { Button } from '../../components/ui/Button';
-import { IdentificationImage } from '../../components/identification/IdentificationImage';
+import { HealthRow } from '../../components/identification/HealthRow';
 import { useIdentifications } from '../../hooks/useIdentifications';
+import { useLatestDiagnoses } from '../../hooks/useLatestDiagnoses';
+import { splitByHealth } from '../../services/health';
 import { COLORS } from '../../config/constants';
 
-// diagnóstico desde la barra: el usuario elige cuál de sus plantas se ve mal
-// y sigue al mismo flujo que el botón "¿Qué le pasa?" de la ficha.
+// salud de las plantas con su último diagnóstico: arriba las que tienen un problema.
+// Las repetidas no se agrupan: dos fotos de la misma especie pueden ser dos plantas.
 export default function HealthScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { items, loading, refreshing, error, refresh, retry } =
     useIdentifications();
 
+  const health = useLatestDiagnoses();
+
   const plants = items.filter((item) => item.tipo === 'planta');
+  const { attention, rest } = splitByHealth(plants, health.diagnoses ?? []);
+  const sections = [
+    { title: 'Para atender', data: attention },
+    { title: 'Las demás', data: rest },
+  ].filter((section) => section.data.length > 0);
+  const failed = plants.length > 0 && !health.loading && !health.diagnoses;
+
+  const refreshAll = () => Promise.all([refresh(), health.reload()]);
 
   return (
     <AuthGuard>
       <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
         <Text style={styles.title}>Salud de tus plantas</Text>
         <Text style={styles.subtitle}>
-          Elegí la planta que se ve mal y sacale una foto de cerca.
+          {health.diagnoses?.length
+            ? 'Tocá una planta para ver su historial, o el estetoscopio para revisarla.'
+            : 'Tocá la planta que se ve mal y sacale una foto de cerca.'}
         </Text>
 
-        {loading ? (
+        {loading || health.loading ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={COLORS.primary} />
           </View>
         ) : (
           // la lista se dibuja siempre (también vacía) para que funcione el pull-to-refresh.
-          <FlatList
-            data={plants}
-            keyExtractor={(item) => item.id}
+          <SectionList
+            sections={sections}
+            keyExtractor={({ plant }) => plant.id}
+            stickySectionHeadersEnabled={false}
             contentContainerStyle={
               plants.length === 0 ? styles.emptyList : styles.list
             }
             refreshing={refreshing}
-            onRefresh={refresh}
+            onRefresh={refreshAll}
+            ListHeaderComponent={
+              failed ? (
+                <Text style={styles.notice}>
+                  No pudimos cargar los diagnósticos. Deslizá hacia abajo para
+                  reintentar.
+                </Text>
+              ) : null
+            }
             ListEmptyComponent={
               <View style={styles.center}>
                 {error ? (
@@ -66,44 +87,20 @@ export default function HealthScreen() {
                 )}
               </View>
             }
-            renderItem={({ item, index }) => (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Diagnosticar ${item.nombreComun}`}
-                onPress={() =>
-                  router.push({
-                    pathname: '/diagnose/[id]',
-                    params: { id: item.id, nombre: item.nombreComun },
-                  })
-                }
-                style={({ pressed }) => [
-                  styles.row,
-                  index < plants.length - 1 && styles.rowDivider,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <IdentificationImage
-                  item={item}
-                  style={styles.thumb}
-                  iconSize={24}
-                />
-                <View style={styles.rowText}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>
-                    {item.nombreComun}
-                  </Text>
-                  <Text style={styles.rowSubtitle} numberOfLines={1}>
-                    {item.nombreCientifico}
-                  </Text>
-                </View>
-                <View style={styles.action}>
-                  <MaterialCommunityIcons
-                    name="stethoscope"
-                    size={16}
-                    color={COLORS.primaryDark}
-                  />
-                  <Text style={styles.actionText}>Diagnosticar</Text>
-                </View>
-              </Pressable>
+            // sin ninguna para atender, es una sola lista y el título sobra.
+            renderSectionHeader={({ section }) =>
+              attention.length > 0 ? (
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  {section.title} · {section.data.length}
+                </Text>
+              ) : null
+            }
+            renderItem={({ item, index, section }) => (
+              <HealthRow
+                {...item}
+                known={health.diagnoses !== null}
+                divider={index < section.data.length - 1}
+              />
             )}
           />
         )}
@@ -155,50 +152,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 24,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-  },
-  rowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  thumb: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-  },
-  rowText: {
-    flex: 1,
-  },
-  rowTitle: {
+  sectionTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.textPrimary,
+    marginTop: 14,
   },
-  rowSubtitle: {
+  notice: {
     fontSize: 13,
-    fontStyle: 'italic',
-    color: COLORS.textSecondary,
-    marginTop: 1,
-  },
-  action: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: COLORS.primarySoft,
-  },
-  actionText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.primaryDark,
+    color: COLORS.error,
+    marginTop: 8,
   },
 });

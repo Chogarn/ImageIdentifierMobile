@@ -496,6 +496,17 @@ export class IdentificationService {
     });
   }
 
+  // el último diagnóstico de cada planta del usuario (una fila por planta). Solo lee la base.
+  async getLatestDiagnoses(userId: string): Promise<Diagnosis[]> {
+    return this.diagnosisRepository
+      .createQueryBuilder('diagnosis')
+      .distinctOn(['diagnosis.identificationId'])
+      .where('diagnosis.userId = :userId', { userId })
+      .orderBy('diagnosis.identificationId')
+      .addOrderBy('diagnosis.createdAt', 'DESC')
+      .getMany();
+  }
+
   // nombre del archivo de la foto de un diagnóstico del usuario, o 404.
   async getDiagnosisImageFile(id: string, userId: string): Promise<string> {
     const found = await this.diagnosisRepository.findOne({

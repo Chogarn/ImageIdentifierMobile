@@ -4,35 +4,9 @@ import { Image } from 'expo-image';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { IdentificationImage } from './IdentificationImage';
 import { formatDate } from '../../hooks/useIdentifications';
+import { ESTADO, URGENCIA } from '../../services/health';
 import { COLORS } from '../../config/constants';
 import type { Diagnosis } from '../../types';
-
-const ESTADO = {
-  sana: {
-    icon: 'heart-pulse',
-    title: 'Se ve sana',
-    background: '#EAF3DE',
-    text: '#27500A',
-  },
-  problema: {
-    icon: 'stethoscope',
-    title: '',
-    background: '#FAEEDA',
-    text: '#633806',
-  },
-  no_determinado: {
-    icon: 'image-off-outline',
-    title: 'No se pudo evaluar con esta foto',
-    background: '#F1EFE8',
-    text: '#444441',
-  },
-} as const;
-
-const URGENCIA = {
-  baja: { label: 'Urgencia baja', background: '#EAF3DE', text: '#27500A' },
-  media: { label: 'Actuá esta semana', background: '#FAEEDA', text: '#633806' },
-  alta: { label: 'Urgente', background: '#FCEBEB', text: '#791F1F' },
-} as const;
 
 interface DiagnosisCardProps {
   diagnosis: Diagnosis;

@@ -67,3 +67,12 @@ export function formatRelativeDate(iso?: string) {
   if (date.toDateString() === yesterday.toDateString()) return 'ayer';
   return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
 }
+
+// "hoy", "ayer", "hace 5 días" o, pasado un mes, la fecha corta. Cuenta días de calendario.
+export function formatDaysAgo(iso: string) {
+  const midnight = (date: Date) => new Date(date).setHours(0, 0, 0, 0);
+  const days = Math.round(
+    (midnight(new Date()) - midnight(new Date(iso))) / 86_400_000,
+  );
+  return days >= 2 && days <= 30 ? `hace ${days} días` : formatRelativeDate(iso);
+}
