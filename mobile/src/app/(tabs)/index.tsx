@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import {
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
-import { ActivityIndicator, Text } from 'react-native-paper';
+import { ActivityIndicator, Snackbar, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +23,7 @@ import { useGarden } from '../../hooks/useGarden';
 import { groupBySpecies, isToxic } from '../../services/collection';
 import { daysUntilWatering, isDue } from '../../services/reminders';
 import { COLORS, TIPO_STYLE, TOXIC_STYLE } from '../../config/constants';
+import type { GardenPlant } from '../../types';
 
 const RECENT_COUNT = 8;
 const TIPOS = ['planta', 'animal'] as const;
@@ -41,6 +44,36 @@ export default function HomeScreen() {
     useIdentifications();
 
   const garden = useGarden();
+  const [wateringId, setWateringId] = useState<string | null>(null);
+  // la última que se marcó como regada, con su riego anterior, para poder deshacerlo.
+  const [watered, setWatered] = useState<GardenPlant | null>(null);
+
+  const saveWatering = async (plant: GardenPlant, save: () => Promise<void>) => {
+    setWateringId(plant.id);
+    try {
+      await save();
+      return true;
+    } catch (err) {
+      Alert.alert(
+        'No pudimos guardarlo',
+        err instanceof Error ? err.message : 'Probá de nuevo.',
+      );
+      return false;
+    } finally {
+      setWateringId(null);
+    }
+  };
+
+  const water = async (plant: GardenPlant) => {
+    if (await saveWatering(plant, () => garden.water(plant.id))) {
+      setWatered(plant);
+    }
+  };
+
+  const undoWater = (plant: GardenPlant) =>
+    saveWatering(plant, () =>
+      garden.update(plant.id, { lastWateredAt: plant.lastWateredAt }),
+    );
 
   const recent = items.slice(0, RECENT_COUNT);
   const toWater = garden.plants.filter(isDue).length;
@@ -206,6 +239,25 @@ export default function HomeScreen() {
                     {plant.identification?.nombreComun ?? item?.nombreComun}
                   </Text>
                   <WaterBadge plant={plant} compact />
+                  {isDue(plant) && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ya regué ${plant.identification?.nombreComun ?? 'la planta'}`}
+                      onPress={() => water(plant)}
+                      disabled={wateringId !== null}
+                      hitSlop={6}
+                      style={({ pressed }) => [
+                        styles.waterButton,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      {wateringId === plant.id ? (
+                        <ActivityIndicator size={16} color={COLORS.white} />
+                      ) : (
+                        <Text style={styles.waterButtonText}>Ya la regué</Text>
+                      )}
+                    </Pressable>
+                  )}
                 </Pressable>
               );
             })}
@@ -279,6 +331,22 @@ export default function HomeScreen() {
           </ScrollView>
         )}
       </ScrollView>
+      <Snackbar
+        visible={watered !== null}
+        onDismiss={() => setWatered(null)}
+        duration={5000}
+        // arriba del botón de la cámara, que sobresale de la barra.
+        wrapperStyle={styles.snackbar}
+        action={{
+          label: 'Deshacer',
+          textColor: TIPO_STYLE.planta.strong,
+          onPress: () => {
+            if (watered) undoWater(watered);
+          },
+        }}
+      >
+        Listo, quedó regada hoy
+      </Snackbar>
     </AuthGuard>
   );
 }
@@ -413,6 +481,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: COLORS.textPrimary,
+  },
+  waterButton: {
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    backgroundColor: COLORS.primary,
+  },
+  waterButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  snackbar: {
+    bottom: 24,
   },
   gardenEmpty: {
     flexDirection: 'row',
