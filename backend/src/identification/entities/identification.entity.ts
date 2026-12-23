@@ -51,6 +51,14 @@ export class Identification {
   @Column({ default: false })
   corregida!: boolean;
 
+  // nombre que le puso el usuario ("La del balcón"). null = se muestra la especie.
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  apodo!: string | null;
+
+  // texto libre del usuario.
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  notas!: string | null;
+
   // nombre del archivo de la foto dentro de la carpeta de uploads (ej: "<uuid>.jpeg").
   // null en las identificaciones viejas, de antes de que se guardaran las fotos.
   @Column({ type: 'varchar', nullable: true })

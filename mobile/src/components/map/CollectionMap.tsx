@@ -4,6 +4,7 @@ import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LeafletMap } from './LeafletMap';
 import { IdentificationImage } from '../identification/IdentificationImage';
+import { displayName } from '../../services/names';
 import { COLORS } from '../../config/constants';
 import type { Identification } from '../../types';
 
@@ -84,7 +85,7 @@ export function CollectionMap({
           />
           <View style={styles.cardBody}>
             <Text style={styles.cardTitle} numberOfLines={1}>
-              {selected.nombreComun}
+              {displayName(selected)}
             </Text>
             <Text style={styles.cardSubtitle} numberOfLines={1}>
               {selected.nombreCientifico}

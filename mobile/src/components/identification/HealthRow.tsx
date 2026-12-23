@@ -8,6 +8,7 @@ import {
   formatRelativeDate,
 } from '../../hooks/useIdentifications';
 import { ESTADO, URGENCIA, type PlantHealth } from '../../services/health';
+import { displayName } from '../../services/names';
 import { COLORS } from '../../config/constants';
 import type { Diagnosis } from '../../types';
 
@@ -46,7 +47,7 @@ export function HealthRow({ plant, diagnosis, known, divider }: HealthRowProps) 
   const diagnose = () =>
     router.push({
       pathname: '/diagnose/[id]',
-      params: { id: plant.id, nombre: plant.nombreComun },
+      params: { id: plant.id, nombre: displayName(plant) },
     });
 
   const openDetails = () =>
@@ -66,7 +67,7 @@ export function HealthRow({ plant, diagnosis, known, divider }: HealthRowProps) 
         <IdentificationImage item={plant} style={styles.thumb} iconSize={24} />
         <View style={styles.text}>
           <Text style={styles.title} numberOfLines={1}>
-            {plant.nombreComun}
+            {displayName(plant)}
           </Text>
           {status ? (
             <>
@@ -100,7 +101,7 @@ export function HealthRow({ plant, diagnosis, known, divider }: HealthRowProps) 
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Diagnosticar ${plant.nombreComun}`}
+        accessibilityLabel={`Diagnosticar ${displayName(plant)}`}
         onPress={diagnose}
         hitSlop={6}
         style={({ pressed }) => [styles.action, pressed && styles.pressed]}

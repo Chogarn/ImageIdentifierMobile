@@ -13,6 +13,9 @@ interface InputProps {
   error?: string;
   disabled?: boolean;
   multiline?: boolean;
+  maxLength?: number;
+  // alto mínimo del texto, para los campos de varias líneas.
+  minHeight?: number;
 }
 
 export function Input({
@@ -25,6 +28,8 @@ export function Input({
   error,
   disabled = false,
   multiline = false,
+  maxLength,
+  minHeight,
 }: InputProps) {
   // en campos de contraseña, el ojito alterna entre ocultar y mostrar el texto.
   const [hidden, setHidden] = useState(true);
@@ -55,13 +60,14 @@ export function Input({
       }
       disabled={disabled}
       multiline={multiline}
+      maxLength={maxLength}
       error={!!error}
       mode="outlined"
       outlineColor={COLORS.border}
       activeOutlineColor={COLORS.primary}
       textColor={COLORS.textPrimary}
       style={styles.input}
-      contentStyle={styles.content}
+      contentStyle={[styles.content, minHeight != null && { minHeight }]}
     />
   );
 }

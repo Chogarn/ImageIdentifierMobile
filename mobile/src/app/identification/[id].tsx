@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { IdentificationResult } from '../../components/identification/IdentificationResult';
 import { DiagnosisCard } from '../../components/identification/DiagnosisCard';
 import { apiClient } from '../../services/api';
+import { displayName } from '../../services/names';
 import { COLORS } from '../../config/constants';
 import type { Diagnosis, Identification } from '../../types';
 
@@ -111,7 +112,7 @@ export default function IdentificationDetailScreen() {
               onPress={() =>
                 router.push({
                   pathname: '/diagnose/[id]',
-                  params: { id: item.id, nombre: item.nombreComun },
+                  params: { id: item.id, nombre: displayName(item) },
                 })
               }
             >

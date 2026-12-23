@@ -78,6 +78,9 @@ export interface Identification {
   alternativas?: Alternativa[] | null;
   // true si el usuario eligió otra especie de las alternativas.
   corregida?: boolean;
+  // lo que escribió el usuario. Sin apodo se muestra la especie (ver displayName).
+  apodo?: string | null;
+  notas?: string | null;
   // null en las identificaciones de antes de que se guardaran las fotos.
   imageFile?: string | null;
   // null en las identificaciones de antes de que existieran estos datos.
@@ -111,7 +114,10 @@ export interface GardenPlant {
   reminderHour: number;
   reminderMinute: number;
   // viene en GET /garden (no en las respuestas de agregar/editar/regar).
-  identification?: Pick<Identification, 'id' | 'nombreComun' | 'nombreCientifico'>;
+  identification?: Pick<
+    Identification,
+    'id' | 'nombreComun' | 'nombreCientifico' | 'apodo'
+  >;
 }
 
 export interface GardenPlantInput {

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { Image } from 'expo-image';
@@ -7,9 +8,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { IdentificationImage } from './IdentificationImage';
 import { IdentificationDetails } from './IdentificationDetails';
 import { AlternativesPicker } from './AlternativesPicker';
+import { NotesSheet } from './NotesSheet';
 import { GardenCard } from '../garden/GardenCard';
 import { LocationCard } from '../map/LocationCard';
 import { formatDate } from '../../hooks/useIdentifications';
+import { displayName } from '../../services/names';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
 import type { Identification } from '../../types';
 
@@ -25,7 +28,7 @@ interface IdentificationResultProps {
   localImageUri?: string;
   // botones de acción debajo de la ficha.
   children?: React.ReactNode;
-  // si está, se muestra "¿No es esta?" y se llama con la identificación corregida.
+  // si está, se puede editar ("¿No es esta?", apodo y notas) y se llama con lo nuevo.
   onItemChange?: (item: Identification) => void;
 }
 
@@ -45,107 +48,160 @@ export function IdentificationResult({
 }: IdentificationResultProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [editingNotes, setEditingNotes] = useState(false);
   const tipo = TIPO_STYLE[item.tipo] ?? TIPO_STYLE.desconocido;
   const isUnknown = item.tipo === 'desconocido';
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-    >
-      <View style={styles.hero}>
-        {localImageUri ? (
-          <Image
-            source={{ uri: localImageUri }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-          />
-        ) : (
-          <IdentificationImage
-            item={item}
-            style={StyleSheet.absoluteFill}
-            iconSize={72}
-          />
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Volver"
-          onPress={() => router.back()}
-          style={[styles.backButton, { top: insets.top + 8 }]}
-        >
-          <MaterialCommunityIcons
-            name="arrow-left"
-            size={22}
-            color={COLORS.textPrimary}
-          />
-        </Pressable>
-      </View>
-
-      <View style={styles.sheet}>
-        <View style={styles.pills}>
-          <View style={[styles.pill, { backgroundColor: tipo.soft }]}>
-            <MaterialCommunityIcons name={tipo.icon} size={14} color={tipo.text} />
-            <Text style={[styles.pillText, { color: tipo.text }]}>
-              {tipo.label}
-            </Text>
-          </View>
-          {!isUnknown && (
-            <View style={[styles.pill, styles.confidencePill]}>
-              <MaterialCommunityIcons
-                name={item.corregida ? 'account-check-outline' : 'check-decagram-outline'}
-                size={14}
-                color={COLORS.primaryDark}
-              />
-              <Text style={[styles.pillText, { color: COLORS.primaryDark }]}>
-                {confidenceLabel(item)}
-              </Text>
-            </View>
+    <>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+      >
+        <View style={styles.hero}>
+          {localImageUri ? (
+            <Image
+              source={{ uri: localImageUri }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+            />
+          ) : (
+            <IdentificationImage
+              item={item}
+              style={StyleSheet.absoluteFill}
+              iconSize={72}
+            />
           )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            onPress={() => router.back()}
+            style={[styles.backButton, { top: insets.top + 8 }]}
+          >
+            <MaterialCommunityIcons
+              name="arrow-left"
+              size={22}
+              color={COLORS.textPrimary}
+            />
+          </Pressable>
         </View>
 
-        {isUnknown ? (
-          <>
-            <Text style={styles.nombre}>No pudimos reconocerla</Text>
-            <Text style={styles.descripcion}>
-              No encontramos una planta ni un animal en esta imagen. Probá con
-              una foto más cercana y con buena luz.
-            </Text>
-          </>
-        ) : (
-          <>
-            <Text style={styles.nombre}>{item.nombreComun}</Text>
-            <Text style={styles.cientifico}>{item.nombreCientifico}</Text>
-
-            {onItemChange && (
-              <AlternativesPicker item={item} onChange={onItemChange} />
-            )}
-
-            {item.tipo === 'planta' && <GardenCard item={item} />}
-
-            <LocationCard item={item} />
-
-            <View style={styles.facts}>
-              <View style={styles.fact}>
-                <Text style={styles.factLabel}>Familia</Text>
-                <Text style={styles.factValue}>{item.familia}</Text>
-              </View>
-              <View style={styles.fact}>
-                <Text style={styles.factLabel}>Fecha</Text>
-                <Text style={styles.factValue}>
-                  {formatDate(item.createdAt) || 'Hoy'}
+        <View style={styles.sheet}>
+          <View style={styles.pills}>
+            <View style={[styles.pill, { backgroundColor: tipo.soft }]}>
+              <MaterialCommunityIcons name={tipo.icon} size={14} color={tipo.text} />
+              <Text style={[styles.pillText, { color: tipo.text }]}>
+                {tipo.label}
+              </Text>
+            </View>
+            {!isUnknown && (
+              <View style={[styles.pill, styles.confidencePill]}>
+                <MaterialCommunityIcons
+                  name={item.corregida ? 'account-check-outline' : 'check-decagram-outline'}
+                  size={14}
+                  color={COLORS.primaryDark}
+                />
+                <Text style={[styles.pillText, { color: COLORS.primaryDark }]}>
+                  {confidenceLabel(item)}
                 </Text>
               </View>
-            </View>
+            )}
+          </View>
 
-            <Text style={styles.descripcion}>{item.descripcion}</Text>
+          {isUnknown ? (
+            <>
+              <Text style={styles.nombre}>No pudimos reconocerla</Text>
+              <Text style={styles.descripcion}>
+                No encontramos una planta ni un animal en esta imagen. Probá con
+                una foto más cercana y con buena luz.
+              </Text>
+            </>
+          ) : (
+            <>
+              <View style={styles.nameRow}>
+                <Text style={[styles.nombre, styles.name]}>
+                  {displayName(item)}
+                </Text>
+                {onItemChange && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Editar apodo y notas"
+                    onPress={() => setEditingNotes(true)}
+                    hitSlop={12}
+                    style={styles.editName}
+                  >
+                    <MaterialCommunityIcons
+                      name="pencil-outline"
+                      size={22}
+                      color={COLORS.primary}
+                    />
+                  </Pressable>
+                )}
+              </View>
+              {item.apodo && (
+                <Text style={styles.especie}>{item.nombreComun}</Text>
+              )}
+              <Text style={styles.cientifico}>{item.nombreCientifico}</Text>
 
-            <IdentificationDetails item={item} />
-          </>
-        )}
+              {onItemChange && (
+                <AlternativesPicker item={item} onChange={onItemChange} />
+              )}
 
-        {children && <View style={styles.actions}>{children}</View>}
-      </View>
-    </ScrollView>
+              {onItemChange && (
+                <View style={styles.notes}>
+                  <View style={styles.notesHeader}>
+                    <Text style={styles.notesTitle}>Mis notas</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setEditingNotes(true)}
+                      hitSlop={12}
+                    >
+                      <Text style={styles.notesLink}>
+                        {item.notas ? 'Editar' : 'Agregar una nota'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  {item.notas && (
+                    <Text style={styles.notesText}>{item.notas}</Text>
+                  )}
+                </View>
+              )}
+
+              {item.tipo === 'planta' && <GardenCard item={item} />}
+
+              <LocationCard item={item} />
+
+              <View style={styles.facts}>
+                <View style={styles.fact}>
+                  <Text style={styles.factLabel}>Familia</Text>
+                  <Text style={styles.factValue}>{item.familia}</Text>
+                </View>
+                <View style={styles.fact}>
+                  <Text style={styles.factLabel}>Fecha</Text>
+                  <Text style={styles.factValue}>
+                    {formatDate(item.createdAt) || 'Hoy'}
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.descripcion}>{item.descripcion}</Text>
+
+              <IdentificationDetails item={item} />
+            </>
+          )}
+
+          {children && <View style={styles.actions}>{children}</View>}
+        </View>
+      </ScrollView>
+      {/* fuera del ScrollView: adentro, con el teclado abierto, el primer toque solo lo cerraba. */}
+      {editingNotes && onItemChange && (
+        <NotesSheet
+          item={item}
+          onClose={() => setEditingNotes(false)}
+          onSaved={onItemChange}
+        />
+      )}
+    </>
   );
 }
 
@@ -202,6 +258,50 @@ const styles = StyleSheet.create({
   nombre: {
     fontSize: 28,
     fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  name: {
+    flex: 1,
+  },
+  editName: {
+    marginTop: 8,
+  },
+  especie: {
+    fontSize: 16,
+    color: COLORS.textPrimary,
+    marginTop: 2,
+  },
+  notes: {
+    marginTop: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    gap: 6,
+  },
+  notesHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  notesTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  notesLink: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+  notesText: {
+    fontSize: 14,
+    lineHeight: 20,
     color: COLORS.textPrimary,
   },
   cientifico: {

@@ -24,8 +24,10 @@ import { useGarden } from '../../hooks/useGarden';
 import { daysUntilWatering } from '../../services/reminders';
 import {
   groupBySpecies,
+  groupTitle,
   isToxic,
   searchItems,
+  sortGroupsByTitle,
   sortItems,
   type SortOrder,
   type SpeciesGroup,
@@ -126,10 +128,13 @@ export default function CollectionScreen() {
         [...found].sort((a, b) => daysLeft(a) - daysLeft(b))
       : sortItems(found, order);
   // en "Mi jardín" no se agrupa: dos plantas iguales son dos macetas, cada una con su riego.
+  const bySpecies = groupBySpecies(visible);
   const groups: SpeciesGroup[] =
     filter === 'jardin'
       ? visible.map((item) => ({ key: item.id, items: [item] }))
-      : groupBySpecies(visible);
+      : order === 'nombre'
+        ? sortGroupsByTitle(bySpecies)
+        : bySpecies;
 
   // la búsqueda no encontró nada (distinto de un filtro que está vacío).
   const searching = query.trim() !== '' && inFilter.length > 0;
@@ -317,8 +322,8 @@ export default function CollectionScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={
                     total > 1
-                      ? `${item.nombreComun}, ${total} fotos`
-                      : item.nombreComun
+                      ? `${groupTitle(group)}, ${total} fotos`
+                      : groupTitle(group)
                   }
                   onPress={() =>
                     total > 1 ? setOpenGroup(group) : openItem(item.id)
@@ -336,7 +341,7 @@ export default function CollectionScreen() {
                   />
                   <View style={styles.cardBody}>
                     <Text style={styles.cardTitle} numberOfLines={1}>
-                      {item.nombreComun}
+                      {groupTitle(group)}
                     </Text>
                     <Text style={styles.cardSubtitle} numberOfLines={1}>
                       {item.nombreCientifico}

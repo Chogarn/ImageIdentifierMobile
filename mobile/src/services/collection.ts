@@ -1,3 +1,4 @@
+import { displayName } from './names';
 import type { Identification } from '../types';
 
 export type SortOrder = 'nuevas' | 'viejas' | 'nombre';
@@ -32,6 +33,7 @@ export function searchItems(items: Identification[], query: string) {
   if (!text) return items;
   return items.filter(
     (item) =>
+      normalize(item.apodo ?? '').includes(text) ||
       normalize(item.nombreComun ?? '').includes(text) ||
       normalize(item.nombreCientifico ?? '').includes(text),
   );
@@ -48,6 +50,18 @@ export function sortItems(items: Identification[], order: SortOrder) {
     }
     return order === 'viejas' ? time(a) - time(b) : time(b) - time(a);
   });
+}
+
+// título de la tarjeta: con varias fotos es la especie; con una sola, su apodo si tiene.
+export function groupTitle({ items }: SpeciesGroup) {
+  return items.length > 1 ? items[0].nombreComun : displayName(items[0]);
+}
+
+// por el título que se ve en la tarjeta (sortItems ordena por especie).
+export function sortGroupsByTitle(groups: SpeciesGroup[]) {
+  return [...groups].sort((a, b) =>
+    groupTitle(a).localeCompare(groupTitle(b), 'es'),
+  );
 }
 
 export function groupBySpecies(items: Identification[]): SpeciesGroup[] {

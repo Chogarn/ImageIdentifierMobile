@@ -22,6 +22,7 @@ import {
 import { useGarden } from '../../hooks/useGarden';
 import { groupBySpecies, isToxic } from '../../services/collection';
 import { daysUntilWatering, isDue } from '../../services/reminders';
+import { displayName } from '../../services/names';
 import { COLORS, TIPO_STYLE, TOXIC_STYLE } from '../../config/constants';
 import type { GardenPlant } from '../../types';
 
@@ -216,6 +217,8 @@ export default function HomeScreen() {
             {gardenPlants.map((plant) => {
               // GET /garden no trae la foto: se busca en la colección.
               const item = items.find((i) => i.id === plant.identificationId);
+              const named = plant.identification ?? item;
+              const name = named ? displayName(named) : 'Tu planta';
               return (
                 <Pressable
                   key={plant.id}
@@ -236,13 +239,13 @@ export default function HomeScreen() {
                     iconSize={24}
                   />
                   <Text style={styles.gardenName} numberOfLines={1}>
-                    {plant.identification?.nombreComun ?? item?.nombreComun}
+                    {name}
                   </Text>
                   <WaterBadge plant={plant} compact />
                   {isDue(plant) && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Ya regué ${plant.identification?.nombreComun ?? 'la planta'}`}
+                      accessibilityLabel={`Ya regué ${name}`}
                       onPress={() => water(plant)}
                       disabled={wateringId !== null}
                       hitSlop={6}
@@ -317,7 +320,7 @@ export default function HomeScreen() {
                   iconSize={36}
                 />
                 <Text style={styles.cardTitle} numberOfLines={1}>
-                  {item.nombreComun}
+                  {displayName(item)}
                 </Text>
                 <Text style={styles.cardSubtitle} numberOfLines={1}>
                   {item.nombreCientifico}

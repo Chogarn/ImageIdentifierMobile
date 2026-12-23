@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI, ResponseSchema } from '@google/generative-ai';
 import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
+import type { UpdateNotesDto } from './dto/update-notes.dto';
 import { Correction } from './entities/correction.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
@@ -587,6 +588,20 @@ export class IdentificationService {
     }
 
     return found;
+  }
+
+  // guarda el apodo y las notas del usuario. Lo que no viene en el pedido queda como estaba.
+  async updateNotes(
+    id: string,
+    userId: string,
+    dto: UpdateNotesDto,
+  ): Promise<Identification> {
+    const item = await this.getOne(id, userId);
+
+    if (dto.apodo !== undefined) item.apodo = dto.apodo;
+    if (dto.notas !== undefined) item.notas = dto.notas;
+
+    return this.identificationRepository.save(item);
   }
 
   // el método remove oculta una identificación del historial (borrado lógico). Solo el dueño puede borrarla.

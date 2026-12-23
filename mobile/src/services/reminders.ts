@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { displayName } from './names';
 import type { GardenPlant } from '../types';
 
 // recordatorios de riego de "Mi jardín". Son notificaciones LOCALES: las programa el
@@ -117,7 +118,9 @@ export async function syncReminders(plants: GardenPlant[]): Promise<void> {
 
   await Promise.all(
     plants.map((plant) => {
-      const nombre = plant.identification?.nombreComun ?? 'Tu planta';
+      const nombre = plant.identification
+        ? displayName(plant.identification)
+        : 'Tu planta';
       return Notifications.scheduleNotificationAsync({
         identifier: `${ID_PREFIX}${plant.id}`,
         content: {

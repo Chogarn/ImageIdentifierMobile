@@ -55,6 +55,35 @@ describe('IdentificationService', () => {
     expect(service).toBeDefined();
   });
 
+  describe('updateNotes', () => {
+    it('cambia solo lo que viene y permite borrar con null', async () => {
+      repository.findOne.mockResolvedValue({
+        id: 'id-1',
+        apodo: 'La del balcón',
+        notas: 'Regalo',
+      });
+      repository.save.mockImplementation((item: Identification) =>
+        Promise.resolve(item),
+      );
+
+      await expect(
+        service.updateNotes('id-1', 'user-1', { apodo: null }),
+      ).resolves.toEqual({ id: 'id-1', apodo: null, notas: 'Regalo' });
+      expect(repository.findOne).toHaveBeenCalledWith({
+        where: { id: 'id-1', userId: 'user-1' },
+      });
+    });
+
+    it('lanza 404 si no existe o no es del usuario', async () => {
+      repository.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.updateNotes('id-1', 'user-2', { apodo: 'x' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+  });
+
   describe('remove', () => {
     it('hace borrado lógico solo de una identificación del usuario', async () => {
       repository.softDelete.mockResolvedValue({ affected: 1 });

@@ -33,6 +33,7 @@ export function SpeciesSheet({
       <ScrollView style={styles.list}>
         {group.items.map((item, index) => {
           const plant = gardenPlant(item.id);
+          const date = formatRelativeDate(item.createdAt);
           return (
             <Pressable
               key={item.id}
@@ -50,12 +51,14 @@ export function SpeciesSheet({
                 iconSize={22}
               />
               <View style={styles.body}>
-                <Text style={styles.date}>
-                  {formatRelativeDate(item.createdAt)}
+                {/* con apodo se distingue por el nombre; sin apodo, por la fecha. */}
+                <Text style={styles.name} numberOfLines={1}>
+                  {item.apodo || date}
                 </Text>
-                {item.probabilidad != null && (
-                  <Text style={styles.detail}>{item.probabilidad}% seguro</Text>
-                )}
+                <Text style={styles.detail} numberOfLines={1}>
+                  {item.apodo ? date : 'Sin apodo'}
+                  {item.notas ? ' · con notas' : ''}
+                </Text>
               </View>
               {plant && (
                 <View>
@@ -101,7 +104,7 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
   },
-  date: {
+  name: {
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.textPrimary,

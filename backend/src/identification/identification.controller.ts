@@ -11,6 +11,7 @@ import {
   Delete,
   HttpCode,
   Param,
+  Patch,
   ParseIntPipe,
   ParseUUIDPipe,
   Res,
@@ -23,6 +24,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { IdentificationService } from './identification.service';
 import type { AuthenticatedRequest } from '../auth/auth-user';
 import { IdentifyDto } from './dto/identify.dto';
+import { UpdateNotesDto } from './dto/update-notes.dto';
 import { detectImageType, type ImageMimeType } from './image-type';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -193,6 +195,17 @@ export class IdentificationController {
     );
 
     sendImage(res, imageFile, this.identificationService.uploadsDir);
+  }
+
+  // apodo y notas del usuario. No llama a Gemini.
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id')
+  async updateNotes(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: AuthenticatedRequest,
+    @Body() body: UpdateNotesDto,
+  ) {
+    return this.identificationService.updateNotes(id, req.user.userId, body);
   }
 
   @UseGuards(JwtAuthGuard)

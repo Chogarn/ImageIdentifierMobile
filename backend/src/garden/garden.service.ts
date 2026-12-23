@@ -37,7 +37,7 @@ export class GardenService {
     return this.gardenRepository
       .createQueryBuilder('g')
       .innerJoin('g.identification', 'i')
-      .addSelect(['i.id', 'i.nombreComun', 'i.nombreCientifico'])
+      .addSelect(['i.id', 'i.nombreComun', 'i.nombreCientifico', 'i.apodo'])
       .where('g.userId = :userId', { userId })
       .andWhere('i.deletedAt IS NULL')
       .orderBy('g.createdAt', 'ASC')
