@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Raw, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { User } from '../users/entities/user.entity';
@@ -31,12 +31,28 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  async register(registerDto: RegisterDto) {
-    const { email, nombreUsuario, password } = registerDto;
+  // Juan@x.com y juan@x.com son la misma cuenta: los teclados ponen mayúscula solos.
+  // Primero la coincidencia exacta, por si hay cuentas viejas que solo difieren en eso.
+  private async findByEmail(email: string): Promise<User | null> {
+    return (
+      (await this.usersRepository.findOne({ where: { email } })) ??
+      (await this.usersRepository.findOne({
+        where: {
+          email: Raw((column) => `LOWER(${column}) = :email`, {
+            email: email.toLowerCase(),
+          }),
+        },
+      }))
+    );
+  }
 
-    const existingUser = await this.usersRepository.findOne({
-      where: [{ email }, { nombreUsuario }],
-    });
+  async register(registerDto: RegisterDto) {
+    const { nombreUsuario, password } = registerDto;
+    const email = registerDto.email.toLowerCase();
+
+    const existingUser =
+      (await this.findByEmail(email)) ??
+      (await this.usersRepository.findOne({ where: { nombreUsuario } }));
 
     if (existingUser) {
       throw new ConflictException(
@@ -48,6 +64,7 @@ export class AuthService {
 
     const newUser = this.usersRepository.create({
       ...registerDto,
+      email,
       password: hashedPassword,
     });
 
@@ -60,7 +77,7 @@ export class AuthService {
   async login(loginDto: LoginDto) {
     const { email, password } = loginDto;
 
-    const user = await this.usersRepository.findOne({ where: { email } });
+    const user = await this.findByEmail(email);
 
     if (!user) {
       throw new UnauthorizedException('Credenciales inválidas');

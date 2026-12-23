@@ -47,6 +47,12 @@ export function Input({
         ) : undefined
       }
       keyboardType={keyboardType}
+      // el teclado no pone mayúscula sola en emails ni contraseñas.
+      autoCapitalize={
+        secureTextEntry || keyboardType === 'email-address'
+          ? 'none'
+          : undefined
+      }
       disabled={disabled}
       multiline={multiline}
       error={!!error}
