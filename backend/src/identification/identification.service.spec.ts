@@ -55,7 +55,26 @@ describe('IdentificationService', () => {
     expect(service).toBeDefined();
   });
 
-  describe('updateNotes', () => {
+  describe('update', () => {
+    it('marca y desmarca favorita sin tocar lo demás', async () => {
+      repository.findOne.mockResolvedValue({
+        id: 'id-1',
+        apodo: 'La del balcón',
+        favorita: true,
+      });
+      repository.save.mockImplementation((item: Identification) =>
+        Promise.resolve(item),
+      );
+
+      await expect(
+        service.update('id-1', 'user-1', { favorita: false }),
+      ).resolves.toEqual({
+        id: 'id-1',
+        apodo: 'La del balcón',
+        favorita: false,
+      });
+    });
+
     it('cambia solo lo que viene y permite borrar con null', async () => {
       repository.findOne.mockResolvedValue({
         id: 'id-1',
@@ -67,7 +86,7 @@ describe('IdentificationService', () => {
       );
 
       await expect(
-        service.updateNotes('id-1', 'user-1', { apodo: null }),
+        service.update('id-1', 'user-1', { apodo: null }),
       ).resolves.toEqual({ id: 'id-1', apodo: null, notas: 'Regalo' });
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: 'id-1', userId: 'user-1' },
@@ -78,7 +97,7 @@ describe('IdentificationService', () => {
       repository.findOne.mockResolvedValue(null);
 
       await expect(
-        service.updateNotes('id-1', 'user-2', { apodo: 'x' }),
+        service.update('id-1', 'user-2', { apodo: 'x' }),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(repository.save).not.toHaveBeenCalled();
     });

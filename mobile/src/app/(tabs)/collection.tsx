@@ -32,10 +32,21 @@ import {
   type SortOrder,
   type SpeciesGroup,
 } from '../../services/collection';
-import { COLORS, TIPO_STYLE, TOXIC_STYLE } from '../../config/constants';
+import {
+  COLORS,
+  FAVORITE_COLOR,
+  TIPO_STYLE,
+  TOXIC_STYLE,
+} from '../../config/constants';
 import type { Identification } from '../../types';
 
-type Filter = 'todas' | 'planta' | 'animal' | 'jardin' | 'toxicas';
+type Filter =
+  | 'todas'
+  | 'favoritas'
+  | 'planta'
+  | 'animal'
+  | 'jardin'
+  | 'toxicas';
 type ViewMode = 'lista' | 'mapa';
 
 const VIEWS: {
@@ -49,6 +60,7 @@ const VIEWS: {
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'todas', label: 'Todas' },
+  { value: 'favoritas', label: 'Favoritas' },
   { value: 'planta', label: 'Plantas' },
   { value: 'animal', label: 'Animales' },
   { value: 'jardin', label: 'Mi jardín' },
@@ -67,6 +79,8 @@ const GAP = 12;
 
 const EMPTY_TEXT: Record<Filter, string> = {
   todas: 'Tocá el botón de la cámara para hacer tu primera identificación.',
+  favoritas:
+    'Abrí una planta o un animal y tocá el corazón para tenerlo siempre a mano.',
   planta: 'Todavía no identificaste ninguna planta.',
   animal: 'Todavía no identificaste ningún animal.',
   jardin:
@@ -117,6 +131,7 @@ export default function CollectionScreen() {
 
   const inFilter = items.filter((item) => {
     if (filter === 'todas') return true;
+    if (filter === 'favoritas') return !!item.favorita;
     if (filter === 'jardin') return !!garden.byIdentification(item.id);
     if (filter === 'toxicas') return isToxic(item);
     return item.tipo === filter;
@@ -127,14 +142,17 @@ export default function CollectionScreen() {
       ? // primero las que ya toca regar.
         [...found].sort((a, b) => daysLeft(a) - daysLeft(b))
       : sortItems(found, order);
-  // en "Mi jardín" no se agrupa: dos plantas iguales son dos macetas, cada una con su riego.
-  const bySpecies = groupBySpecies(visible);
-  const groups: SpeciesGroup[] =
-    filter === 'jardin'
-      ? visible.map((item) => ({ key: item.id, items: [item] }))
-      : order === 'nombre'
-        ? sortGroupsByTitle(bySpecies)
-        : bySpecies;
+  // en "Mi jardín" y "Favoritas" no se agrupa: dos plantas iguales son dos macetas,
+  // cada una con su riego y su apodo.
+  const ungrouped = filter === 'jardin' || filter === 'favoritas';
+  const unsorted: SpeciesGroup[] = ungrouped
+    ? visible.map((item) => ({ key: item.id, items: [item] }))
+    : groupBySpecies(visible);
+  // "Mi jardín" tiene su propio orden, por riego.
+  const groups =
+    order === 'nombre' && filter !== 'jardin'
+      ? sortGroupsByTitle(unsorted)
+      : unsorted;
 
   // la búsqueda no encontró nada (distinto de un filtro que está vacío).
   const searching = query.trim() !== '' && inFilter.length > 0;
@@ -242,7 +260,9 @@ export default function CollectionScreen() {
             <Text style={styles.summaryText}>
               {filter === 'jardin'
                 ? count(visible.length, 'planta')
-                : `${count(groups.length, 'especie')} · ${count(visible.length, 'foto')}`}
+                : filter === 'favoritas'
+                  ? count(visible.length, 'favorita')
+                  : `${count(groups.length, 'especie')} · ${count(visible.length, 'foto')}`}
             </Text>
             {filter !== 'jardin' && (
               <Pressable
@@ -323,7 +343,7 @@ export default function CollectionScreen() {
                   accessibilityLabel={
                     total > 1
                       ? `${groupTitle(group)}, ${total} fotos`
-                      : groupTitle(group)
+                      : `${groupTitle(group)}${item.favorita ? ', favorita' : ''}`
                   }
                   onPress={() =>
                     total > 1 ? setOpenGroup(group) : openItem(item.id)
@@ -365,6 +385,14 @@ export default function CollectionScreen() {
                       ]}
                     >
                       <Text style={styles.countText}>×{total}</Text>
+                    </View>
+                  ) : item.favorita ? (
+                    <View style={styles.heart}>
+                      <MaterialCommunityIcons
+                        name="heart"
+                        size={15}
+                        color={FAVORITE_COLOR}
+                      />
                     </View>
                   ) : (
                     <View
@@ -612,6 +640,17 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     color: COLORS.textSecondary,
     marginTop: 1,
+  },
+  heart: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.white,
   },
   typeDot: {
     position: 'absolute',

@@ -59,6 +59,10 @@ export class Identification {
   @Column({ type: 'varchar', length: 500, nullable: true })
   notas!: string | null;
 
+  // true si el usuario la marcó con el corazón.
+  @Column({ default: false })
+  favorita!: boolean;
+
   // nombre del archivo de la foto dentro de la carpeta de uploads (ej: "<uuid>.jpeg").
   // null en las identificaciones viejas, de antes de que se guardaran las fotos.
   @Column({ type: 'varchar', nullable: true })

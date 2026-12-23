@@ -53,6 +53,9 @@ export const TOXIC_STYLE = {
   text: '#791F1F',
 } as const;
 
+// corazón de las favoritas.
+export const FAVORITE_COLOR = '#A32D2D';
+
 export const THEME = {
   ...MD3LightTheme,
   colors: {

@@ -10,7 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI, ResponseSchema } from '@google/generative-ai';
 import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
-import type { UpdateNotesDto } from './dto/update-notes.dto';
+import type { UpdateIdentificationDto } from './dto/update-identification.dto';
 import { Correction } from './entities/correction.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
@@ -590,16 +590,17 @@ export class IdentificationService {
     return found;
   }
 
-  // guarda el apodo y las notas del usuario. Lo que no viene en el pedido queda como estaba.
-  async updateNotes(
+  // guarda lo que el usuario cambió: apodo, notas o favorita. Lo que no viene en el pedido queda como estaba.
+  async update(
     id: string,
     userId: string,
-    dto: UpdateNotesDto,
+    dto: UpdateIdentificationDto,
   ): Promise<Identification> {
     const item = await this.getOne(id, userId);
 
     if (dto.apodo !== undefined) item.apodo = dto.apodo;
     if (dto.notas !== undefined) item.notas = dto.notas;
+    if (dto.favorita !== undefined) item.favorita = dto.favorita;
 
     return this.identificationRepository.save(item);
   }

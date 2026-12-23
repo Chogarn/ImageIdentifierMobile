@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -13,7 +13,8 @@ import { GardenCard } from '../garden/GardenCard';
 import { LocationCard } from '../map/LocationCard';
 import { formatDate } from '../../hooks/useIdentifications';
 import { displayName } from '../../services/names';
-import { COLORS, TIPO_STYLE } from '../../config/constants';
+import { apiClient } from '../../services/api';
+import { COLORS, FAVORITE_COLOR, TIPO_STYLE } from '../../config/constants';
 import type { Identification } from '../../types';
 
 const CONFIANZA_LABEL = {
@@ -28,7 +29,7 @@ interface IdentificationResultProps {
   localImageUri?: string;
   // botones de acción debajo de la ficha.
   children?: React.ReactNode;
-  // si está, se puede editar ("¿No es esta?", apodo y notas) y se llama con lo nuevo.
+  // si está, se puede editar ("¿No es esta?", apodo, notas y favorita) y se llama con lo nuevo.
   onItemChange?: (item: Identification) => void;
 }
 
@@ -51,6 +52,29 @@ export function IdentificationResult({
   const [editingNotes, setEditingNotes] = useState(false);
   const tipo = TIPO_STYLE[item.tipo] ?? TIPO_STYLE.desconocido;
   const isUnknown = item.tipo === 'desconocido';
+  // lo que el usuario acaba de tocar, mientras se guarda: el corazón cambia al instante y,
+  // si falla, vuelve a lo que está guardado.
+  const [pendingFavorite, setPendingFavorite] = useState<boolean | null>(null);
+  const favorite = pendingFavorite ?? !!item.favorita;
+
+  const toggleFavorite = async () => {
+    setPendingFavorite(!favorite);
+    try {
+      onItemChange?.(
+        await apiClient<Identification>(`/identification/${item.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ favorita: !favorite }),
+        }),
+      );
+    } catch (err) {
+      Alert.alert(
+        'No pudimos guardarlo',
+        err instanceof Error ? err.message : 'Probá de nuevo.',
+      );
+    } finally {
+      setPendingFavorite(null);
+    }
+  };
 
   return (
     <>
@@ -76,7 +100,7 @@ export function IdentificationResult({
             accessibilityRole="button"
             accessibilityLabel="Volver"
             onPress={() => router.back()}
-            style={[styles.backButton, { top: insets.top + 8 }]}
+            style={[styles.heroButton, styles.back, { top: insets.top + 8 }]}
           >
             <MaterialCommunityIcons
               name="arrow-left"
@@ -84,6 +108,27 @@ export function IdentificationResult({
               color={COLORS.textPrimary}
             />
           </Pressable>
+          {onItemChange && !isUnknown && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Favorita"
+              accessibilityState={{ selected: favorite }}
+              onPress={toggleFavorite}
+              disabled={pendingFavorite !== null}
+              hitSlop={6}
+              style={[
+                styles.heroButton,
+                styles.favorite,
+                { top: insets.top + 8 },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={favorite ? 'heart' : 'heart-outline'}
+                size={22}
+                color={favorite ? FAVORITE_COLOR : COLORS.textPrimary}
+              />
+            </Pressable>
+          )}
         </View>
 
         <View style={styles.sheet}>
@@ -215,9 +260,14 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     backgroundColor: COLORS.surfaceMuted,
   },
-  backButton: {
-    position: 'absolute',
+  back: {
     left: 16,
+  },
+  favorite: {
+    right: 16,
+  },
+  heroButton: {
+    position: 'absolute',
     width: 40,
     height: 40,
     borderRadius: 20,

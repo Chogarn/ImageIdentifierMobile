@@ -9,7 +9,7 @@ import { syncReminders } from '../../services/reminders';
 import { COLORS } from '../../config/constants';
 import type { GardenPlant, Identification } from '../../types';
 
-// los mismos topes que valida el backend (update-notes.dto.ts).
+// los mismos topes que valida el backend (update-identification.dto.ts).
 const MAX_APODO = 40;
 const MAX_NOTAS = 500;
 

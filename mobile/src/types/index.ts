@@ -81,6 +81,7 @@ export interface Identification {
   // lo que escribió el usuario. Sin apodo se muestra la especie (ver displayName).
   apodo?: string | null;
   notas?: string | null;
+  favorita?: boolean;
   // null en las identificaciones de antes de que se guardaran las fotos.
   imageFile?: string | null;
   // null en las identificaciones de antes de que existieran estos datos.

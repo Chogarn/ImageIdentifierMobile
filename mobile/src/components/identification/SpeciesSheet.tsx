@@ -5,7 +5,7 @@ import { BottomSheet } from '../ui/BottomSheet';
 import { WaterBadge } from '../garden/WaterBadge';
 import { IdentificationImage } from './IdentificationImage';
 import { formatRelativeDate } from '../../hooks/useIdentifications';
-import { COLORS } from '../../config/constants';
+import { COLORS, FAVORITE_COLOR } from '../../config/constants';
 import type { SpeciesGroup } from '../../services/collection';
 import type { GardenPlant } from '../../types';
 
@@ -60,6 +60,14 @@ export function SpeciesSheet({
                   {item.notas ? ' · con notas' : ''}
                 </Text>
               </View>
+              {item.favorita && (
+                <MaterialCommunityIcons
+                  name="heart"
+                  size={18}
+                  color={FAVORITE_COLOR}
+                  accessibilityLabel="Favorita"
+                />
+              )}
               {plant && (
                 <View>
                   <WaterBadge plant={plant} />

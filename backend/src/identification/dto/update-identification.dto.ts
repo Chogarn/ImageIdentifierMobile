@@ -1,12 +1,18 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 
 // saca espacios de los bordes; un texto vacío es "borrarlo" (null).
 const trimToNull = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() || null : value;
 
-// lo que el usuario escribe sobre una identificación suya. Lo que no viene, no cambia.
-export class UpdateNotesDto {
+// lo que el usuario puede cambiar de una identificación suya. Lo que no viene, no cambia.
+export class UpdateIdentificationDto {
   @IsOptional()
   @Transform(trimToNull)
   @IsString()
@@ -18,4 +24,9 @@ export class UpdateNotesDto {
   @IsString()
   @MaxLength(500)
   notas?: string | null;
+
+  // no usa IsOptional porque dejaría pasar null, y la columna no lo acepta.
+  @ValidateIf((dto: UpdateIdentificationDto) => dto.favorita !== undefined)
+  @IsBoolean()
+  favorita?: boolean;
 }
