@@ -73,7 +73,7 @@ cd backend
 cp .env.example .env        # completar GEMINI_API_KEY y JWT_SECRET
 docker-compose up -d        # Postgres en el puerto 5433
 npm install
-npm run start:dev           # http://localhost:3001
+npm run start:dev           # http://localhost:3002
 
 # 2. App mobile (en otra terminal)
 cd mobile
@@ -81,7 +81,7 @@ npm install
 npx expo start              # y abrirla en el emulador de Android
 ```
 
-La app apunta a `http://10.0.2.2:3001`, que es la dirección con la que el emulador de Android llega a tu PC. Para un celular físico, cambiá `mobile/src/config/constants.ts` por la IP local de tu PC.
+La app apunta a `http://10.0.2.2:3002`, que es la dirección con la que el emulador de Android llega a tu PC. Para un celular físico, cambiá `mobile/src/config/constants.ts` por la IP local de tu PC.
 
 Una API key gratuita de Gemini se saca en [Google AI Studio](https://aistudio.google.com/apikey).
 

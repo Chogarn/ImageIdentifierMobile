@@ -79,8 +79,25 @@ export async function apiClient<T = unknown>(
     throw new ApiError('Sesión expirada. Inicia sesión de nuevo.', 401);
   }
 
-  // el DELETE responde 204 sin cuerpo, y un error de proxy/servidor puede no ser JSON.
-  const data = await response.json().catch(() => null);
+  // el DELETE responde 204 sin cuerpo.
+  if (response.status === 204) return undefined as T;
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    // una respuesta exitosa que no es JSON (cortada, u otro servidor en ese puerto) no puede
+    // pasar como si fueran datos:
+    // antes devolvía null y la pantalla que lo usaba se rompía.
+    if (response.ok) {
+      throw new ApiError(
+        'El servidor respondió algo inesperado. Reintentá en un rato.',
+        0,
+      );
+    }
+    // un error de proxy/servidor puede no ser JSON: se usa el mensaje genérico de abajo.
+    data = null;
+  }
 
   if (!response.ok) {
     // Nest devuelve `message` como array cuando falla una validación.

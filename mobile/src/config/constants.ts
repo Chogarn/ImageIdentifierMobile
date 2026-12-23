@@ -1,6 +1,6 @@
 import { MD3LightTheme } from 'react-native-paper';
 
-export const API_URL = 'http://10.0.2.2:3001';
+export const API_URL = 'http://10.0.2.2:3002';
 
 export const COLORS = {
   primary: '#3B6D11',
@@ -45,6 +45,12 @@ export const TIPO_STYLE = {
     strong: '#D3D1C7',
     text: '#444441',
   },
+} as const;
+
+// aviso de planta tóxica (inicio y colección).
+export const TOXIC_STYLE = {
+  background: '#FCEBEB',
+  text: '#791F1F',
 } as const;
 
 export const THEME = {

@@ -39,6 +39,6 @@ npm install
 npx expo start
 ```
 
-Después abrila en un emulador de Android o en Expo Go. La URL del backend está en `src/config/constants.ts`: `10.0.2.2:3001` es la dirección con la que el emulador de Android llega a tu PC. Para un celular físico, poné la IP local de tu PC.
+Después abrila en un emulador de Android o en Expo Go. La URL del backend está en `src/config/constants.ts`: `10.0.2.2:3002` es la dirección con la que el emulador de Android llega a tu PC. Para un celular físico, poné la IP local de tu PC.
 
 > En el emulador, la cámara devuelve una imagen negra (es una limitación del emulador). Para probar la identificación ahí, usá el botón de galería dentro de la cámara.

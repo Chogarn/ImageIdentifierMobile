@@ -41,7 +41,7 @@ La API de Gemini se usa en su capa gratuita, y el backend se asegura de no salir
 cp .env.example .env        # y completar GEMINI_API_KEY y JWT_SECRET
 docker-compose up -d        # Postgres en el puerto 5433
 npm install
-npm run start:dev           # http://localhost:3001
+npm run start:dev           # http://localhost:3002
 ```
 
 ## Scripts
