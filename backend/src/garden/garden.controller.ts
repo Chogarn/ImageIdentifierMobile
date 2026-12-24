@@ -17,6 +17,7 @@ import { GardenService } from './garden.service';
 import {
   CreateGardenPlantDto,
   UpdateGardenPlantDto,
+  WaterGardenPlantDto,
 } from './dto/garden-plant.dto';
 
 // "Mi jardín": plantas que el usuario tiene en casa y cuándo regarlas.
@@ -49,9 +50,20 @@ export class GardenController {
   @HttpCode(200)
   water(
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WaterGardenPlantDto,
     @Request() req: AuthenticatedRequest,
   ) {
-    return this.gardenService.water(id, req.user.userId);
+    return this.gardenService.water(id, req.user.userId, dto);
+  }
+
+  @Delete(':id/waterings/:wateringId')
+  @HttpCode(204)
+  async removeWatering(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('wateringId', ParseUUIDPipe) wateringId: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    await this.gardenService.removeWatering(id, wateringId, req.user.userId);
   }
 
   @Delete(':id')

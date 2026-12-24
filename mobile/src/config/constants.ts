@@ -53,6 +53,9 @@ export const TOXIC_STYLE = {
   text: '#791F1F',
 } as const;
 
+// ícono de cada riego en el historial.
+export const WATER_STYLE = { background: '#E6F1FB', text: '#0C447C' };
+
 // corazón de las favoritas.
 export const FAVORITE_COLOR = '#A32D2D';
 

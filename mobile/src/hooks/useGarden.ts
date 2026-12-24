@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { apiClient } from '../services/api';
-import { syncReminders } from '../services/reminders';
+import { startOfDay, syncReminders } from '../services/reminders';
 import type { GardenPlant, GardenPlantInput } from '../types';
 
 // "Mi jardín": las plantas que el usuario tiene en casa. Se recarga cada vez que la
@@ -45,8 +45,23 @@ export function useGarden() {
     await reload();
   };
 
+  // devuelve el id del riego, para poder deshacerlo (null si hoy ya estaba regada).
   const water = async (id: string) => {
-    await apiClient(`/garden/${id}/water`, { method: 'POST' });
+    const { wateringId } = await apiClient<{ wateringId: string | null }>(
+      `/garden/${id}/water`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ dayStart: startOfDay(new Date()).toISOString() }),
+      },
+    );
+    await reload();
+    return wateringId;
+  };
+
+  const removeWatering = async (id: string, wateringId: string) => {
+    await apiClient(`/garden/${id}/waterings/${wateringId}`, {
+      method: 'DELETE',
+    });
     await reload();
   };
 
@@ -65,6 +80,7 @@ export function useGarden() {
     add,
     update,
     water,
+    removeWatering,
     remove,
     byIdentification,
   };

@@ -5,12 +5,15 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button } from '../ui/Button';
 import { GardenSheet, type GardenSheetValues } from './GardenSheet';
 import { WaterBadge } from './WaterBadge';
+import { WateringSheet } from './WateringSheet';
 import { useGarden } from '../../hooks/useGarden';
 import {
   daysUntilWatering,
   formatTime,
   requestReminderPermission,
 } from '../../services/reminders';
+import { displayName } from '../../services/names';
+import { averageInterval, formatDays } from '../../services/waterings';
 import { COLORS } from '../../config/constants';
 import type {
   GardenPlant,
@@ -33,10 +36,13 @@ export function GardenCard({ item }: { item: Identification }) {
   const garden = useGarden();
   const plant = garden.byIdentification(item.id);
   const [sheet, setSheet] = useState<'add' | 'edit' | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   if (garden.loading) return null;
+
+  const average = plant ? averageInterval(plant.waterings) : null;
 
   const suggestedDays = item.detalles?.planta?.cuidados?.diasRiego;
   const initial: GardenSheetValues = plant
@@ -88,7 +94,7 @@ export function GardenCard({ item }: { item: Identification }) {
     if (!plant) return;
     Alert.alert(
       'Sacar del jardín',
-      'Se borra la frecuencia de riego y no te vamos a avisar más. La planta sigue en tu colección.',
+      'Se borran la frecuencia y el historial de riego, y no te vamos a avisar más. La planta sigue en tu colección.',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -134,6 +140,25 @@ export function GardenCard({ item }: { item: Identification }) {
           <Button onPress={water} loading={busy} style={styles.button}>
             Ya la regué
           </Button>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setShowHistory(true)}
+            style={({ pressed }) => [styles.history, pressed && styles.pressed]}
+          >
+            <View style={styles.historyBody}>
+              <Text style={styles.historyTitle}>Historial de riego</Text>
+              <Text style={styles.historyText}>
+                {average === null
+                  ? 'Todavía hay pocos riegos para calcular un promedio'
+                  : `La regás cada ${formatDays(average)} en promedio`}
+              </Text>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={20}
+              color={COLORS.textSecondary}
+            />
+          </Pressable>
           <View style={styles.links}>
             <Pressable onPress={() => setSheet('edit')} hitSlop={8}>
               <Text style={styles.link}>Editar</Text>
@@ -155,6 +180,15 @@ export function GardenCard({ item }: { item: Identification }) {
       )}
 
       {notice && <Text style={styles.notice}>{notice}</Text>}
+
+      {plant && showHistory && (
+        <WateringSheet
+          name={displayName(item)}
+          plant={plant}
+          onRemove={(wateringId) => garden.removeWatering(plant.id, wateringId)}
+          onClose={() => setShowHistory(false)}
+        />
+      )}
 
       {sheet && (
         <GardenSheet
@@ -204,6 +238,30 @@ const styles = StyleSheet.create({
   },
   button: {
     marginTop: 12,
+  },
+  history: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    marginTop: 14,
+    paddingTop: 12,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  historyBody: {
+    flex: 1,
+  },
+  historyTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  historyText: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
   },
   links: {
     flexDirection: 'row',

@@ -105,12 +105,19 @@ export interface Diagnosis {
   createdAt: string;
 }
 
+export interface Watering {
+  id: string;
+  wateredAt: string;
+}
+
 // una planta de "Mi jardín" (misma forma que backend/src/garden/entities/garden-plant.entity.ts).
 export interface GardenPlant {
   id: string;
   identificationId: string;
   intervalDays: number;
   lastWateredAt: string;
+  // historial, del más nuevo al más viejo. Siempre hay al menos uno.
+  waterings: Watering[];
   // hora del aviso, en la hora local del celular.
   reminderHour: number;
   reminderMinute: number;

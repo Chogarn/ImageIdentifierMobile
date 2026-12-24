@@ -37,6 +37,12 @@ function greeting() {
   return 'Buenas noches';
 }
 
+// la última que se marcó como regada y el riego que se anotó, para poder deshacerlo.
+interface Watered {
+  plant: GardenPlant;
+  wateringId: string;
+}
+
 export default function HomeScreen() {
   const { user } = useAuth();
   const router = useRouter();
@@ -46,35 +52,31 @@ export default function HomeScreen() {
 
   const garden = useGarden();
   const [wateringId, setWateringId] = useState<string | null>(null);
-  // la última que se marcó como regada, con su riego anterior, para poder deshacerlo.
-  const [watered, setWatered] = useState<GardenPlant | null>(null);
+  const [watered, setWatered] = useState<Watered | null>(null);
 
-  const saveWatering = async (plant: GardenPlant, save: () => Promise<void>) => {
+  // devuelve lo que devuelva save, o undefined si falló.
+  const saveWatering = async <T,>(plant: GardenPlant, save: () => Promise<T>) => {
     setWateringId(plant.id);
     try {
-      await save();
-      return true;
+      return await save();
     } catch (err) {
       Alert.alert(
         'No pudimos guardarlo',
         err instanceof Error ? err.message : 'Probá de nuevo.',
       );
-      return false;
+      return undefined;
     } finally {
       setWateringId(null);
     }
   };
 
   const water = async (plant: GardenPlant) => {
-    if (await saveWatering(plant, () => garden.water(plant.id))) {
-      setWatered(plant);
-    }
+    const newId = await saveWatering(plant, () => garden.water(plant.id));
+    if (newId) setWatered({ plant, wateringId: newId });
   };
 
-  const undoWater = (plant: GardenPlant) =>
-    saveWatering(plant, () =>
-      garden.update(plant.id, { lastWateredAt: plant.lastWateredAt }),
-    );
+  const undoWater = ({ plant, wateringId: id }: Watered) =>
+    saveWatering(plant, () => garden.removeWatering(plant.id, id));
 
   const recent = items.slice(0, RECENT_COUNT);
   const toWater = garden.plants.filter(isDue).length;

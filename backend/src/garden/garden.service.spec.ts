@@ -7,6 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { GardenService, suggestedIntervalDays } from './garden.service';
 import { GardenPlant } from './entities/garden-plant.entity';
+import { Watering } from './entities/watering.entity';
 import { Identification } from '../identification/entities/identification.entity';
 
 const planta = (diasRiego?: number) =>
@@ -18,7 +19,16 @@ const planta = (diasRiego?: number) =>
 
 describe('GardenService', () => {
   let service: GardenService;
+  const manager = {
+    findOne: jest.fn(),
+    find: jest.fn(),
+    create: jest.fn((_entity: unknown, x: object) => ({ id: 'w-nuevo', ...x })),
+    save: jest.fn((x: object) => Promise.resolve(x)),
+    delete: jest.fn(),
+    transaction: jest.fn(),
+  };
   const gardenRepository = {
+    manager,
     findOne: jest.fn(),
     create: jest.fn((x: Partial<GardenPlant>) => x),
     save: jest.fn((x: Partial<GardenPlant>) => Promise.resolve(x)),
@@ -28,6 +38,9 @@ describe('GardenService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    manager.transaction.mockImplementation(
+      (run: (m: typeof manager) => Promise<unknown>) => run(manager),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -125,19 +138,71 @@ describe('GardenService', () => {
   });
 
   describe('water', () => {
-    it('marca el riego ahora, solo en plantas del usuario', async () => {
+    const dayStart = '2026-12-24T03:00:00.000Z';
+
+    it('suma un riego y actualiza el último, solo en plantas del usuario', async () => {
       const before = Date.now();
-      gardenRepository.findOne.mockResolvedValue({
+      const plant = { id: 'g-1', lastWateredAt: new Date(0) };
+      manager.findOne.mockResolvedValue(plant);
+
+      await expect(
+        service.water('g-1', 'user-1', { dayStart }),
+      ).resolves.toEqual({ wateringId: 'w-nuevo' });
+
+      expect(manager.findOne).toHaveBeenCalledWith(
+        GardenPlant,
+        expect.objectContaining({ where: { id: 'g-1', userId: 'user-1' } }),
+      );
+      expect(plant.lastWateredAt.getTime()).toBeGreaterThanOrEqual(before);
+    });
+
+    it('cuenta un solo riego por día', async () => {
+      manager.findOne.mockResolvedValue({
         id: 'g-1',
-        lastWateredAt: new Date(0),
+        lastWateredAt: new Date(dayStart),
       });
 
-      const result = await service.water('g-1', 'user-1');
+      await expect(
+        service.water('g-1', 'user-1', { dayStart }),
+      ).resolves.toEqual({ wateringId: null });
+      expect(manager.save).not.toHaveBeenCalled();
+    });
 
-      expect(gardenRepository.findOne).toHaveBeenCalledWith({
-        where: { id: 'g-1', userId: 'user-1' },
-      });
-      expect(result.lastWateredAt.getTime()).toBeGreaterThanOrEqual(before);
+    it('da 404 si la planta no es del usuario', async () => {
+      manager.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.water('g-1', 'user-2', { dayStart }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('removeWatering', () => {
+    const nuevo = { id: 'w-2', wateredAt: new Date('2026-12-20') };
+    const viejo = { id: 'w-1', wateredAt: new Date('2026-12-10') };
+
+    it('si borra el último, vuelve a contar desde el anterior', async () => {
+      const plant = { id: 'g-1', lastWateredAt: nuevo.wateredAt };
+      manager.findOne.mockResolvedValue(plant);
+      manager.find.mockResolvedValue([nuevo, viejo]);
+
+      await service.removeWatering('g-1', 'w-2', 'user-1');
+
+      expect(manager.delete).toHaveBeenCalledWith(Watering, { id: 'w-2' });
+      expect(plant.lastWateredAt).toEqual(viejo.wateredAt);
+    });
+
+    it('no deja borrar el único riego ni uno de otra planta', async () => {
+      manager.findOne.mockResolvedValue({ id: 'g-1' });
+      manager.find.mockResolvedValue([viejo]);
+
+      await expect(
+        service.removeWatering('g-1', 'w-1', 'user-1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.removeWatering('g-1', 'w-ajeno', 'user-1'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(manager.delete).not.toHaveBeenCalled();
     });
   });
 

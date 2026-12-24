@@ -4,10 +4,12 @@ import {
   Column,
   CreateDateColumn,
   ManyToOne,
+  OneToMany,
   JoinColumn,
   Unique,
 } from 'typeorm';
 import { Identification } from '../../identification/entities/identification.entity';
+import { Watering } from './watering.entity';
 
 // una planta que el usuario tiene en casa ("Mi jardín"), con su frecuencia de riego.
 // Cuelga de una identificación ya hecha: no llama a Gemini ni cuenta para el tope diario.
@@ -32,8 +34,14 @@ export class GardenPlant {
   @Column({ type: 'int' })
   intervalDays!: number;
 
+  // siempre igual al riego más nuevo del historial: de acá salen los avisos.
   @Column({ type: 'timestamptz' })
   lastWateredAt!: Date;
+
+  @OneToMany(() => Watering, (watering) => watering.gardenPlant, {
+    cascade: ['insert'],
+  })
+  waterings!: Watering[];
 
   // hora del aviso, en la hora local del celular.
   @Column({ type: 'int', default: 9 })

@@ -16,10 +16,6 @@ export class UpdateGardenPlantDto {
   intervalDays?: number;
 
   @IsOptional()
-  @IsDateString()
-  lastWateredAt?: string;
-
-  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(23)
@@ -37,4 +33,15 @@ export class UpdateGardenPlantDto {
 export class CreateGardenPlantDto extends UpdateGardenPlantDto {
   @IsUUID()
   identificationId!: string;
+
+  @IsOptional()
+  @IsDateString()
+  lastWateredAt?: string;
+}
+
+// "Ya la regué". El día lo define el celular, porque el servidor no sabe su zona horaria.
+export class WaterGardenPlantDto {
+  // las 00:00 de hoy en el celular.
+  @IsDateString()
+  dayStart!: string;
 }
