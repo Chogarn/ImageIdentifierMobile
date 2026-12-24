@@ -9,6 +9,7 @@ import * as bcrypt from 'bcrypt';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { AuthService } from './auth.service';
 import { User } from '../users/entities/user.entity';
+import { IdentificationService } from '../identification/identification.service';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -18,6 +19,7 @@ describe('AuthService', () => {
     save: jest.fn(),
   };
   const jwtService = { signAsync: jest.fn() };
+  const identificationService = { deleteUserAndData: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -27,6 +29,7 @@ describe('AuthService', () => {
         AuthService,
         { provide: getRepositoryToken(User), useValue: usersRepository },
         { provide: JwtService, useValue: jwtService },
+        { provide: IdentificationService, useValue: identificationService },
       ],
     }).compile();
 
@@ -152,6 +155,30 @@ describe('AuthService', () => {
         service.changePassword('u1', { actual: 'otra', nueva: 'clave-nueva' }),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(usersRepository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteAccount', () => {
+    beforeEach(async () => {
+      usersRepository.findOne.mockResolvedValue({
+        id: 'u1',
+        password: await bcrypt.hash('clave', 4),
+      });
+    });
+
+    it('borra la cuenta si la contraseña es correcta', async () => {
+      await service.deleteAccount('u1', { password: 'clave' });
+
+      expect(identificationService.deleteUserAndData).toHaveBeenCalledWith(
+        'u1',
+      );
+    });
+
+    it('da 403 y no borra nada si está mal', async () => {
+      await expect(
+        service.deleteAccount('u1', { password: 'otra' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(identificationService.deleteUserAndData).not.toHaveBeenCalled();
     });
   });
 

@@ -8,7 +8,8 @@ import { Input } from '../../components/ui/Input';
 import { COLORS } from '../../config/constants';
 
 export default function LoginScreen() {
-  const { login } = useAuth();
+  const { login, accountDeleted } = useAuth();
+  const [deletedNotice, setDeletedNotice] = useState(accountDeleted);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -92,6 +93,13 @@ export default function LoginScreen() {
         style={styles.snackbar}
       >
         {error}
+      </Snackbar>
+      <Snackbar
+        visible={deletedNotice && !snackVisible}
+        onDismiss={() => setDeletedNotice(false)}
+        duration={5000}
+      >
+        Tu cuenta y tus datos se borraron
       </Snackbar>
     </KeyboardAvoidingView>
   );

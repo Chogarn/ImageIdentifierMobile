@@ -29,13 +29,15 @@ interface AuthState {
   loading: boolean;
   // hay token guardado pero el servidor no respondió: no se cierra la sesión, se ofrece reintentar.
   connectionError: boolean;
+  // acaba de borrar su cuenta: el login lo confirma con un aviso.
+  accountDeleted: boolean;
 }
 
 type AuthAction =
   | { type: 'SET_AUTH'; payload: { user: User; token: string } }
   | { type: 'SET_USER'; payload: User }
   | { type: 'CONNECTION_ERROR'; payload: { token: string } }
-  | { type: 'LOGOUT' }
+  | { type: 'LOGOUT'; accountDeleted?: boolean }
   | { type: 'SET_LOADING'; payload: boolean };
 
 interface AuthContextType extends AuthState {
@@ -44,6 +46,7 @@ interface AuthContextType extends AuthState {
   register: (data: RegisterData) => Promise<void>;
   logout: () => void;
   changePassword: (actual: string, nueva: string) => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
   // después de editar el perfil, para que se vea en todas las pantallas.
   setUser: (user: User) => void;
   retryConnection: () => void;
@@ -70,6 +73,7 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
         token: action.payload.token,
         loading: false,
         connectionError: false,
+        accountDeleted: false,
       };
     case 'SET_USER':
       return { ...state, user: action.payload };
@@ -79,9 +83,17 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
         token: action.payload.token,
         loading: false,
         connectionError: true,
+        accountDeleted: false,
       };
     case 'LOGOUT':
-      return { user: null, token: null, loading: false, connectionError: false };
+      return {
+        user: null,
+        token: null,
+        loading: false,
+        connectionError: false,
+        // no lo pisa el 401 de otro pedido que estaba en camino al borrar la cuenta.
+        accountDeleted: action.accountDeleted ?? state.accountDeleted,
+      };
     case 'SET_LOADING':
       return {
         ...state,
@@ -97,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     token: null,
     loading: true,
     connectionError: false,
+    accountDeleted: false,
   });
 
   const renewedAt = useRef(0);
@@ -206,6 +219,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'LOGOUT' });
   };
 
+  const deleteAccount = async (password: string) => {
+    await apiClient('/auth/delete-account', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
+    await clearSession();
+    dispatch({ type: 'LOGOUT', accountDeleted: true });
+  };
+
   const setUser = (user: User) => dispatch({ type: 'SET_USER', payload: user });
 
   return (
@@ -218,6 +240,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout,
         setUser,
         changePassword,
+        deleteAccount,
         retryConnection,
       }}
     >

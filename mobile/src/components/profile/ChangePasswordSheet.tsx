@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Text } from 'react-native-paper';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
-import { Input } from '../ui/Input';
+import { PasswordField } from '../ui/PasswordField';
 import { useAuth } from '../../contexts/AuthContext';
 import { ApiError } from '../../services/api';
 import { COLORS } from '../../config/constants';
@@ -105,25 +105,6 @@ export function ChangePasswordSheet({
   );
 }
 
-interface PasswordFieldProps {
-  label: string;
-  value: string;
-  onChangeText: (text: string) => void;
-  error?: string;
-  hint?: string;
-}
-
-function PasswordField({ error, hint, ...input }: PasswordFieldProps) {
-  return (
-    <View style={styles.field}>
-      <Input {...input} secureTextEntry error={error} />
-      {(error || hint) && (
-        <Text style={error ? styles.error : styles.hint}>{error ?? hint}</Text>
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   scroll: {
     flexGrow: 0,
@@ -131,9 +112,6 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: 14,
     gap: 8,
-  },
-  field: {
-    gap: 4,
   },
   hint: {
     fontSize: 13,

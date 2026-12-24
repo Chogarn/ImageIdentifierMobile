@@ -7,6 +7,7 @@ import { AuthGuard } from '../../components/auth/AuthGuard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EditProfileSheet } from '../../components/profile/EditProfileSheet';
 import { ChangePasswordSheet } from '../../components/profile/ChangePasswordSheet';
+import { DeleteAccountSheet } from '../../components/profile/DeleteAccountSheet';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { COLORS } from '../../config/constants';
@@ -37,7 +38,7 @@ function ProfileField({ label, value, icon, last }: ProfileFieldProps) {
 
 export default function ProfileScreen() {
   const { user, logout, setUser } = useAuth();
-  const [sheet, setSheet] = useState<'edit' | 'password' | null>(null);
+  const [sheet, setSheet] = useState<'edit' | 'password' | 'delete' | null>(null);
   const [passwordChanged, setPasswordChanged] = useState(false);
   const insets = useSafeAreaInsets();
   const fullName = [user?.nombre, user?.apellido].filter(Boolean).join(' ');
@@ -116,6 +117,15 @@ export default function ProfileScreen() {
           <Button mode="outlined" danger onPress={logout}>
             Cerrar sesión
           </Button>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setSheet('delete')}
+            hitSlop={8}
+            style={styles.deleteAccount}
+          >
+            <Text style={styles.deleteAccountText}>Borrar mi cuenta</Text>
+          </Pressable>
         </ScrollView>
         {sheet === 'edit' && user && (
           <EditProfileSheet
@@ -129,6 +139,9 @@ export default function ProfileScreen() {
             onClose={() => setSheet(null)}
             onChanged={() => setPasswordChanged(true)}
           />
+        )}
+        {sheet === 'delete' && (
+          <DeleteAccountSheet onClose={() => setSheet(null)} />
         )}
         <Snackbar
           visible={passwordChanged}
@@ -166,6 +179,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.primary,
+  },
+  deleteAccount: {
+    alignSelf: 'center',
+    marginTop: 24,
+  },
+  deleteAccountText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textDecorationLine: 'underline',
   },
   action: {
     flex: 1,

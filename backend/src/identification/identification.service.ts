@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   BadGatewayException,
   BadRequestException,
   NotFoundException,
@@ -12,6 +13,8 @@ import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
 import type { UpdateIdentificationDto } from './dto/update-identification.dto';
 import { Correction } from './entities/correction.entity';
+import { DeletedAccountUsage } from './entities/deleted-account-usage.entity';
+import { User } from '../users/entities/user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
@@ -103,6 +106,7 @@ export class IdentificationService {
   private geminiCallTimestamps: number[] = [];
   // carpeta donde se guardan las fotos subidas (configurable con UPLOADS_DIR).
   readonly uploadsDir: string;
+  private readonly logger = new Logger(IdentificationService.name);
 
   // el constructor del servicio de identificación inyecta el ConfigService para acceder a las variables de entorno y el repositorio de identificaciones para interactuar con la base de datos.
   constructor(
@@ -113,6 +117,8 @@ export class IdentificationService {
     private readonly diagnosisRepository: Repository<Diagnosis>,
     @InjectRepository(Correction)
     private readonly correctionRepository: Repository<Correction>,
+    @InjectRepository(DeletedAccountUsage)
+    private readonly deletedAccountUsageRepository: Repository<DeletedAccountUsage>,
   ) {
     const apiKey = this.configService.get<string>('GEMINI_API_KEY');
     this.genAI = new GoogleGenerativeAI(apiKey as string);
@@ -138,17 +144,18 @@ export class IdentificationService {
 
     // cada identificación, diagnóstico y corrección es una llamada a Gemini: suman juntos al mismo tope.
     const today = { createdAt: Between(startOfDay, endOfDay) };
-    const [identificationsToday, diagnosesToday, correctionsToday] =
-      await Promise.all([
-        this.identificationRepository.count({
-          where: today,
-          // incluye las borradas: borrar del historial no devuelve cupo de Gemini.
-          withDeleted: true,
-        }),
-        this.diagnosisRepository.count({ where: today }),
-        this.correctionRepository.count({ where: today }),
-      ]);
-    const todayCount = identificationsToday + diagnosesToday + correctionsToday;
+    const counts = await Promise.all([
+      this.identificationRepository.count({
+        where: today,
+        // incluye las borradas: borrar del historial no devuelve cupo de Gemini.
+        withDeleted: true,
+      }),
+      this.diagnosisRepository.count({ where: today }),
+      this.correctionRepository.count({ where: today }),
+      // las de cuentas que ya no existen.
+      this.deletedAccountUsageRepository.count({ where: today }),
+    ]);
+    const todayCount = counts.reduce((total, count) => total + count, 0);
 
     if (todayCount >= dailyLimit) {
       throw new HttpException(
@@ -170,6 +177,62 @@ export class IdentificationService {
     }
 
     this.geminiCallTimestamps.push(now);
+  }
+
+  // borra al usuario con todo lo suyo, fotos incluidas. No se puede deshacer.
+  // De sus llamadas a Gemini queda solo la fecha, para que el tope diario siga contándolas.
+  async deleteUserAndData(userId: string): Promise<void> {
+    const files = await this.identificationRepository.manager.transaction(
+      async (manager) => {
+        // con el usuario bloqueado no puede entrar una foto nueva mientras se borra.
+        await manager.findOne(User, {
+          where: { id: userId },
+          lock: { mode: 'pessimistic_write' },
+        });
+
+        const identifications = await manager.find(Identification, {
+          select: { id: true, imageFile: true },
+          where: { userId },
+          withDeleted: true,
+        });
+        const diagnoses = await manager.find(Diagnosis, {
+          select: { id: true, imageFile: true },
+          where: { userId },
+        });
+
+        // el tope mira solo el día de hoy: con dos días sobra, y no se guarda de más.
+        // userId es uuid en identifications y texto en las otras dos.
+        await manager.query(
+          `INSERT INTO deleted_account_usage ("createdAt")
+           SELECT u."createdAt" FROM (
+             SELECT "userId"::text, "createdAt" FROM identifications
+             UNION ALL SELECT "userId", "createdAt" FROM diagnoses
+             UNION ALL SELECT "userId", "createdAt" FROM corrections
+           ) u
+           WHERE u."userId" = $1 AND u."createdAt" > now() - interval '2 days'`,
+          [userId],
+        );
+
+        // las correcciones no tienen clave foránea. Lo demás (identificaciones,
+        // diagnósticos, jardín y riegos) se borra en cascada con el usuario.
+        await manager.delete(Correction, { userId });
+        await manager.delete(User, { id: userId });
+
+        return [...identifications, ...diagnoses].map((row) => row.imageFile);
+      },
+    );
+
+    // recién con la base confirmada: si la transacción fallara, las fotos siguen estando.
+    for (const file of files) {
+      if (!file) continue;
+      await unlink(join(this.uploadsDir, file)).catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'ENOENT') {
+            this.logger.error(`No se pudo borrar la foto ${file}`, error.stack);
+          }
+        },
+      );
+    }
   }
 
   // el método identify recibe una imagen, la procesa utilizando el modelo de IA generativa y guarda el resultado en la base de datos.

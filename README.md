@@ -30,7 +30,7 @@ Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS**
 - **Diagnóstico de plantas**: con una segunda foto de la parte afectada, devuelve el problema, la causa probable, el tratamiento y la urgencia. Queda guardado en la ficha.
 - **Colección personal** con filtros (todas / plantas / animales / mi jardín) y las fotos originales, como lista o en un **mapa** (OpenStreetMap): cada identificación guarda dónde la hiciste si le das permiso de ubicación a la app.
 - **Mi jardín**: marcás las plantas que tenés en casa y la app te recuerda regarlas con notificaciones locales. La frecuencia de riego sugerida viene en la misma llamada a la IA.
-- **Cuentas de usuario** con JWT. Cada usuario ve solo lo suyo.
+- **Cuentas de usuario** con JWT. Cada usuario ve solo lo suyo, edita su perfil, cambia la contraseña y puede borrar la cuenta con todos sus datos y fotos.
 
 ## Arquitectura
 
@@ -51,7 +51,7 @@ mobile/     Expo + React Native                         → ver mobile/README.md
 
 **Costo cero garantizado por código.** La API de Gemini se usa en la capa gratuita, y el backend corta *antes* de llamarla si se acerca al límite: hay un tope diario (cuenta identificaciones, diagnósticos y cambios de especie juntos) y un tope por minuto con ventana deslizante. Los dos quedan con margen debajo de los límites reales de Google.
 
-**Borrar no devuelve cupo.** El historial usa borrado lógico (`softDelete`) y el conteo diario incluye las filas borradas. Así no se pueden borrar identificaciones para conseguir más llamadas a la IA.
+**Borrar no devuelve cupo.** El historial usa borrado lógico (`softDelete`) y el conteo diario incluye las filas borradas. Así no se pueden borrar identificaciones para conseguir más llamadas a la IA. Si alguien borra su cuenta, se elimina todo y quedan solo las fechas de sus llamadas recientes, sin nada que diga de quién fueron.
 
 **Respuestas estructuradas.** A Gemini se le pasa un *JSON schema* de respuesta, así que el backend recibe siempre objetos con la forma esperada (enums para tipo, confianza, estado de salud, urgencia) en lugar de texto libre que haya que interpretar.
 

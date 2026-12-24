@@ -15,6 +15,7 @@ NestJS 11 · TypeORM · PostgreSQL 16 (Docker) · JWT (Passport) · bcrypt · `@
 | GET | `/auth/profile` | JWT | Datos del usuario logueado |
 | PATCH | `/auth/profile` | JWT | Cambia nombre, apellido o teléfono |
 | POST | `/auth/password` | JWT | Cambia la contraseña y cierra las demás sesiones |
+| POST | `/auth/delete-account` | JWT | Borra la cuenta con todos sus datos y fotos (pide la contraseña) |
 | POST | `/auth/refresh` | JWT | Token nuevo, con otros 30 días |
 | POST | `/identification/identify` | JWT | Sube una foto (multipart, campo `image`) y devuelve la identificación |
 | GET | `/identification/history?tipo=` | JWT | Historial del usuario, filtrable por `planta` / `animal` |
@@ -31,7 +32,7 @@ Cada usuario solo puede ver y borrar lo suyo.
 
 La API de Gemini se usa en su capa gratuita, y el backend se asegura de no salir de ella:
 
-- **Tope diario** (`GEMINI_DAILY_LIMIT`, 800 por defecto): antes de cada llamada se cuentan las identificaciones y los diagnósticos del día. Las identificaciones borradas también cuentan (`withDeleted`), así que borrar historial no libera cupo.
+- **Tope diario** (`GEMINI_DAILY_LIMIT`, 800 por defecto): antes de cada llamada se cuentan las identificaciones, los diagnósticos y las correcciones del día, incluidas las de cuentas borradas (`deleted_account_usage`, solo la fecha). Las identificaciones borradas también cuentan (`withDeleted`), así que borrar historial no libera cupo.
 - **Tope por minuto** (`GEMINI_RPM_LIMIT`, 8 por defecto): ventana deslizante en memoria.
 - **Rate limiting** global y más estricto en login, registro, identificación y diagnóstico.
 - Imágenes de 5 MB como máximo, con chequeo de tipo MIME.

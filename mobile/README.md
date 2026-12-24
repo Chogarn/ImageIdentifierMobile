@@ -16,7 +16,7 @@ src/app/
 │   ├── health                 Salud: tus plantas y acceso a diagnosticarlas
 │   ├── scan                   Botón central de cámara
 │   ├── collection             Colección con filtros, como lista o mapa
-│   └── profile                Perfil con los datos del usuario y cierre de sesión
+│   └── profile                Perfil: editar datos, cambiar contraseña, cerrar sesión y borrar la cuenta
 ├── camera                     Cámara propia (o elegir de la galería)
 ├── identification/[id]        Ficha de una identificación
 └── diagnose/[id]              Diagnóstico de una planta con una foto de cerca

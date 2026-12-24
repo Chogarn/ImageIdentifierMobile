@@ -14,6 +14,8 @@ import type { JwtPayload } from './auth-user';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
+import { IdentificationService } from '../identification/identification.service';
 
 // datos del usuario que se le devuelven a la app (nunca incluye la contraseña).
 function toPublicUser(user: User) {
@@ -33,6 +35,7 @@ export class AuthService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly jwtService: JwtService,
+    private readonly identificationService: IdentificationService,
   ) {}
 
   // Juan@x.com y juan@x.com son la misma cuenta: los teclados ponen mayúscula solos.
@@ -142,6 +145,17 @@ export class AuthService {
     user.password = await bcrypt.hash(dto.nueva, 10);
     user.tokenVersion += 1;
     return this.createSession(await this.usersRepository.save(user));
+  }
+
+  // los tokens de la cuenta dejan de valer solos: JwtStrategy ya no la encuentra.
+  async deleteAccount(userId: string, dto: DeleteAccountDto): Promise<void> {
+    const user = await this.findById(userId);
+
+    if (!(await bcrypt.compare(dto.password, user.password))) {
+      throw new ForbiddenException('La contraseña no es correcta');
+    }
+
+    await this.identificationService.deleteUserAndData(user.id);
   }
 
   private async findById(userId: string): Promise<User> {

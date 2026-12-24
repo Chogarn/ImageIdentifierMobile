@@ -14,6 +14,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from './auth-user';
 
@@ -65,5 +66,17 @@ export class AuthController {
     @Request() req: AuthenticatedRequest,
   ) {
     return this.authService.changePassword(req.user.userId, dto);
+  }
+
+  // POST y no DELETE porque la contraseña va en el cuerpo. Mismo límite que el login.
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @UseGuards(JwtAuthGuard)
+  @Post('delete-account')
+  @HttpCode(204)
+  async deleteAccount(
+    @Body() dto: DeleteAccountDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    await this.authService.deleteAccount(req.user.userId, dto);
   }
 }

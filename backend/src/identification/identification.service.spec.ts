@@ -6,6 +6,8 @@ import { IdentificationService } from './identification.service';
 import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
 import { Correction } from './entities/correction.entity';
+import { DeletedAccountUsage } from './entities/deleted-account-usage.entity';
+import { User } from '../users/entities/user.entity';
 import { sanitizeAlternativas } from './identification-detalles';
 
 describe('IdentificationService', () => {
@@ -15,6 +17,7 @@ describe('IdentificationService', () => {
     save: jest.fn(),
     findOne: jest.fn(),
     count: jest.fn(),
+    manager: { transaction: jest.fn() },
   };
   const diagnosisRepository = {
     count: jest.fn(),
@@ -27,10 +30,12 @@ describe('IdentificationService', () => {
     create: jest.fn(),
     save: jest.fn(),
   };
+  const deletedAccountUsageRepository = { count: jest.fn() };
   const config = { get: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    deletedAccountUsageRepository.count.mockResolvedValue(0);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -45,6 +50,10 @@ describe('IdentificationService', () => {
           provide: getRepositoryToken(Correction),
           useValue: correctionRepository,
         },
+        {
+          provide: getRepositoryToken(DeletedAccountUsage),
+          useValue: deletedAccountUsageRepository,
+        },
       ],
     }).compile();
 
@@ -53,6 +62,42 @@ describe('IdentificationService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('deleteUserAndData', () => {
+    it('guarda el uso de Gemini antes de borrar, y solo lo de ese usuario', async () => {
+      const steps: string[] = [];
+      const manager = {
+        findOne: jest.fn(),
+        find: jest.fn().mockResolvedValue([{ id: 'x', imageFile: null }]),
+        query: jest.fn(() => Promise.resolve(steps.push('uso'))),
+        delete: jest.fn((entity: { name: string }) =>
+          Promise.resolve(steps.push(entity.name)),
+        ),
+      };
+      repository.manager.transaction.mockImplementation(
+        (run: (m: typeof manager) => Promise<unknown>) => run(manager),
+      );
+
+      await service.deleteUserAndData('user-1');
+
+      expect(steps).toEqual(['uso', 'Correction', 'User']);
+      expect(manager.query).toHaveBeenCalledWith(expect.any(String), [
+        'user-1',
+      ]);
+      expect(manager.delete).toHaveBeenCalledWith(Correction, {
+        userId: 'user-1',
+      });
+      expect(manager.delete).toHaveBeenCalledWith(User, { id: 'user-1' });
+      // las que el usuario ya había borrado del historial también se van, con su foto.
+      expect(manager.find).toHaveBeenCalledWith(
+        Identification,
+        expect.objectContaining({
+          where: { userId: 'user-1' },
+          withDeleted: true,
+        }),
+      );
+    });
   });
 
   describe('update', () => {
@@ -175,7 +220,8 @@ describe('IdentificationService', () => {
       );
       repository.count.mockResolvedValue(5);
       diagnosisRepository.count.mockResolvedValue(3);
-      correctionRepository.count.mockResolvedValue(2);
+      correctionRepository.count.mockResolvedValue(1);
+      deletedAccountUsageRepository.count.mockResolvedValue(1);
 
       // 5 + 3 + 2 = 10 llega al tope: corta antes de llamar a Gemini.
       await expect(
