@@ -28,6 +28,7 @@ interface AuthState {
 
 type AuthAction =
   | { type: 'SET_AUTH'; payload: { user: User; token: string } }
+  | { type: 'SET_USER'; payload: User }
   | { type: 'CONNECTION_ERROR'; payload: { token: string } }
   | { type: 'LOGOUT' }
   | { type: 'SET_LOADING'; payload: boolean };
@@ -37,6 +38,8 @@ interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => void;
+  // después de editar el perfil, para que se vea en todas las pantallas.
+  setUser: (user: User) => void;
   retryConnection: () => void;
 }
 
@@ -62,6 +65,8 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
         loading: false,
         connectionError: false,
       };
+    case 'SET_USER':
+      return { ...state, user: action.payload };
     case 'CONNECTION_ERROR':
       return {
         user: null,
@@ -154,6 +159,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'LOGOUT' });
   };
 
+  const setUser = (user: User) => dispatch({ type: 'SET_USER', payload: user });
+
   return (
     <AuthContext.Provider
       value={{
@@ -162,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         register,
         logout,
+        setUser,
         retryConnection,
       }}
     >

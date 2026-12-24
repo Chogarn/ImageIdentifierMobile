@@ -1,16 +1,19 @@
-import { View, StyleSheet, ScrollView } from 'react-native';
-import { Text } from 'react-native-paper';
+import { useState } from 'react';
+import { Pressable, View, StyleSheet, ScrollView } from 'react-native';
+import { Snackbar, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { AuthGuard } from '../../components/auth/AuthGuard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EditProfileSheet } from '../../components/profile/EditProfileSheet';
+import { ChangePasswordSheet } from '../../components/profile/ChangePasswordSheet';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { COLORS } from '../../config/constants';
 
 interface ProfileFieldProps {
   label: string;
-  value?: string;
+  value?: string | null;
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   last?: boolean;
 }
@@ -26,14 +29,16 @@ function ProfileField({ label, value, icon, last }: ProfileFieldProps) {
       />
       <View style={styles.fieldText}>
         <Text style={styles.fieldLabel}>{label}</Text>
-        <Text style={styles.fieldValue}>{value || '—'}</Text>
+        <Text style={styles.fieldValue}>{value || 'Sin agregar'}</Text>
       </View>
     </View>
   );
 }
 
 export default function ProfileScreen() {
-  const { user, logout } = useAuth();
+  const { user, logout, setUser } = useAuth();
+  const [sheet, setSheet] = useState<'edit' | 'password' | null>(null);
+  const [passwordChanged, setPasswordChanged] = useState(false);
   const insets = useSafeAreaInsets();
   const fullName = [user?.nombre, user?.apellido].filter(Boolean).join(' ');
   const initial = (user?.nombre || user?.nombreUsuario || '?')
@@ -49,7 +54,17 @@ export default function ProfileScreen() {
             { paddingTop: insets.top + 16 },
           ]}
         >
-          <Text style={styles.title}>Mi perfil</Text>
+          <View style={styles.header}>
+            <Text style={styles.title}>Mi perfil</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Editar perfil"
+              onPress={() => setSheet('edit')}
+              hitSlop={12}
+            >
+              <Text style={styles.edit}>Editar</Text>
+            </Pressable>
+          </View>
           <View style={styles.avatarSection}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{initial}</Text>
@@ -64,40 +79,64 @@ export default function ProfileScreen() {
 
           <Card style={styles.card}>
             <ProfileField
-              icon="at"
-              label="Usuario"
-              value={user?.nombreUsuario}
-            />
-            <ProfileField
               icon="account-outline"
               label="Nombre"
-              value={user?.nombre}
-            />
-            <ProfileField
-              icon="account-details-outline"
-              label="Apellido"
-              value={user?.apellido}
+              value={fullName}
             />
             <ProfileField
               icon="email-outline"
               label="Email"
               value={user?.email}
-              last={!user?.telefono}
             />
-            {!!user?.telefono && (
-              <ProfileField
-                icon="phone-outline"
-                label="Teléfono"
-                value={user.telefono}
-                last
+            <ProfileField
+              icon="phone-outline"
+              label="Teléfono"
+              value={user?.telefono}
+              last
+            />
+          </Card>
+
+          <Card style={styles.card} onPress={() => setSheet('password')}>
+            <View style={styles.field}>
+              <MaterialCommunityIcons
+                name="lock-outline"
+                size={22}
+                color={COLORS.primary}
+                style={styles.fieldIcon}
               />
-            )}
+              <Text style={styles.action}>Cambiar contraseña</Text>
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={20}
+                color={COLORS.textSecondary}
+              />
+            </View>
           </Card>
 
           <Button mode="outlined" danger onPress={logout}>
             Cerrar sesión
           </Button>
         </ScrollView>
+        {sheet === 'edit' && user && (
+          <EditProfileSheet
+            user={user}
+            onClose={() => setSheet(null)}
+            onSaved={setUser}
+          />
+        )}
+        {sheet === 'password' && (
+          <ChangePasswordSheet
+            onClose={() => setSheet(null)}
+            onChanged={() => setPasswordChanged(true)}
+          />
+        )}
+        <Snackbar
+          visible={passwordChanged}
+          onDismiss={() => setPasswordChanged(false)}
+          duration={3000}
+        >
+          Contraseña cambiada
+        </Snackbar>
       </View>
     </AuthGuard>
   );
@@ -116,7 +155,23 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '700',
     color: COLORS.textPrimary,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 16,
+  },
+  edit: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+  action: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
   },
   avatarSection: {
     alignItems: 'center',
@@ -147,7 +202,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   card: {
-    marginBottom: 24,
+    marginBottom: 16,
     paddingHorizontal: 16,
   },
   field: {

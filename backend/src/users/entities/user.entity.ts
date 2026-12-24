@@ -16,8 +16,8 @@ export class User {
   @Column()
   apellido!: string;
 
-  @Column({ nullable: true })
-  telefono!: string;
+  @Column({ type: 'varchar', nullable: true })
+  telefono!: string | null;
 
   @Column({ unique: true })
   nombreUsuario!: string;

@@ -4,7 +4,7 @@ export interface User {
   apellido: string;
   email: string;
   nombreUsuario: string;
-  telefono?: string;
+  telefono?: string | null;
 }
 
 export interface RegisterData {

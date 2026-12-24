@@ -1,6 +1,7 @@
 import {
   Injectable,
   ConflictException,
+  ForbiddenException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -10,6 +11,8 @@ import * as bcrypt from 'bcrypt';
 import { User } from '../users/entities/user.entity';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 // datos del usuario que se le devuelven a la app (nunca incluye la contraseña).
 function toPublicUser(user: User) {
@@ -101,12 +104,39 @@ export class AuthService {
   // el token solo trae id y email; acá se lee el usuario completo para que la app
   // tenga nombre, apellido, etc. también al restaurar la sesión.
   async getProfile(userId: string) {
+    return toPublicUser(await this.findById(userId));
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const user = await this.findById(userId);
+
+    if (dto.nombre !== undefined) user.nombre = dto.nombre;
+    if (dto.apellido !== undefined) user.apellido = dto.apellido;
+    if (dto.telefono !== undefined) user.telefono = dto.telefono;
+
+    return toPublicUser(await this.usersRepository.save(user));
+  }
+
+  // los tokens ya emitidos siguen valiendo hasta que vencen (1 día).
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
+    const user = await this.findById(userId);
+
+    // 403 y no 401: con un 401 la app entiende que venció la sesión y la cierra.
+    if (!(await bcrypt.compare(dto.actual, user.password))) {
+      throw new ForbiddenException('La contraseña actual no es correcta');
+    }
+
+    user.password = await bcrypt.hash(dto.nueva, 10);
+    await this.usersRepository.save(user);
+  }
+
+  private async findById(userId: string): Promise<User> {
     const user = await this.usersRepository.findOne({ where: { id: userId } });
 
     if (!user) {
       throw new UnauthorizedException('Usuario no encontrado');
     }
 
-    return toPublicUser(user);
+    return user;
   }
 }

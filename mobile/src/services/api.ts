@@ -104,6 +104,11 @@ export async function apiClient<T = unknown>(
     const message = Array.isArray(data?.message)
       ? data.message.join('. ')
       : data?.message;
+    // el límite de pedidos de Nest contesta en inglés. Los topes de Gemini también son 429,
+    // pero traen su propio mensaje.
+    if (response.status === 429 && message?.startsWith('ThrottlerException')) {
+      throw new ApiError('Demasiados intentos. Esperá un minuto y reintentá.', 429);
+    }
     throw new ApiError(message || 'Error en la solicitud', response.status);
   }
 

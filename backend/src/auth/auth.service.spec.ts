@@ -1,4 +1,8 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
@@ -80,6 +84,60 @@ describe('AuthService', () => {
       await expect(service.register(datos)).rejects.toBeInstanceOf(
         ConflictException,
       );
+      expect(usersRepository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateProfile', () => {
+    it('cambia solo lo que viene y no devuelve la contraseña', async () => {
+      usersRepository.findOne.mockResolvedValue({
+        id: 'u1',
+        nombre: 'Ana',
+        apellido: 'Paz',
+        telefono: '123',
+        password: 'hash-secreto',
+      });
+      usersRepository.save.mockImplementation((user: User) =>
+        Promise.resolve(user),
+      );
+
+      const profile = await service.updateProfile('u1', {
+        nombre: 'Anita',
+        telefono: null,
+      });
+
+      expect(profile).toMatchObject({
+        nombre: 'Anita',
+        apellido: 'Paz',
+        telefono: null,
+      });
+      expect(profile).not.toHaveProperty('password');
+    });
+  });
+
+  describe('changePassword', () => {
+    it('guarda la nueva cifrada si la actual es correcta', async () => {
+      const user = { id: 'u1', password: await bcrypt.hash('clave-vieja', 4) };
+      usersRepository.findOne.mockResolvedValue(user);
+
+      await service.changePassword('u1', {
+        actual: 'clave-vieja',
+        nueva: 'clave-nueva',
+      });
+
+      expect(usersRepository.save).toHaveBeenCalledWith(user);
+      expect(await bcrypt.compare('clave-nueva', user.password)).toBe(true);
+    });
+
+    it('da 403 (no 401) si la actual está mal, y no guarda nada', async () => {
+      usersRepository.findOne.mockResolvedValue({
+        id: 'u1',
+        password: await bcrypt.hash('clave-vieja', 4),
+      });
+
+      await expect(
+        service.changePassword('u1', { actual: 'otra', nueva: 'clave-nueva' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
       expect(usersRepository.save).not.toHaveBeenCalled();
     });
   });
