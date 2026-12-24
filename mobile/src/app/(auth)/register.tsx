@@ -8,7 +8,7 @@ import { Input } from '../../components/ui/Input';
 import { COLORS } from '../../config/constants';
 
 export default function RegisterScreen() {
-  const { register } = useAuth();
+  const { register, login } = useAuth();
   const [form, setForm] = useState({
     nombre: '',
     apellido: '',
@@ -57,10 +57,20 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       const { confirmPassword, ...data } = form;
+      const email = data.email.trim();
       await register({
         ...data,
+        email,
         telefono: data.telefono.trim() || undefined,
       });
+
+      // con la cuenta creada, entra directo: el layout raíz lleva a Inicio.
+      try {
+        await login(email, data.password);
+      } catch {
+        setError('Tu cuenta se creó, pero no pudimos entrar. Iniciá sesión.');
+        setSnackVisible(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al registrar');
       setSnackVisible(true);
