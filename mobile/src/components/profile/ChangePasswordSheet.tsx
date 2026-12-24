@@ -4,7 +4,8 @@ import { Text } from 'react-native-paper';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
-import { ApiError, apiClient } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
+import { ApiError } from '../../services/api';
 import { COLORS } from '../../config/constants';
 
 type Field = 'actual' | 'nueva' | 'repetida' | 'general';
@@ -19,6 +20,7 @@ export function ChangePasswordSheet({
   onClose,
   onChanged,
 }: ChangePasswordSheetProps) {
+  const { changePassword } = useAuth();
   const [actual, setActual] = useState('');
   const [nueva, setNueva] = useState('');
   const [repetida, setRepetida] = useState('');
@@ -48,10 +50,7 @@ export function ChangePasswordSheet({
     setSaving(true);
     setError(null);
     try {
-      await apiClient('/auth/password', {
-        method: 'POST',
-        body: JSON.stringify({ actual, nueva }),
-      });
+      await changePassword(actual, nueva);
       onChanged();
       onClose();
     } catch (err) {
@@ -92,6 +91,9 @@ export function ChangePasswordSheet({
           onChangeText={setRepetida}
           error={errorFor('repetida')}
         />
+        <Text style={styles.hint}>
+          Se va a cerrar la sesión en tus otros celulares.
+        </Text>
         {errorFor('general') && (
           <Text style={styles.error}>{errorFor('general')}</Text>
         )}
@@ -128,7 +130,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingTop: 14,
-    gap: 12,
+    gap: 8,
   },
   field: {
     gap: 4,

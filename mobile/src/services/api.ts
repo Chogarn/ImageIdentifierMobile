@@ -74,8 +74,11 @@ export async function apiClient<T = unknown>(
   // un 401 con token enviado significa sesión vencida. Sin token (ej: login con
   // contraseña mal) es un error normal y se muestra el mensaje del backend.
   if (response.status === 401 && token) {
-    await removeToken();
-    onSessionExpired?.();
+    // si mientras tanto el token se renovó, el vencido era el anterior: la sesión sigue.
+    if ((await getToken()) === token) {
+      await removeToken();
+      onSessionExpired?.();
+    }
     throw new ApiError('Sesión expirada. Inicia sesión de nuevo.', 401);
   }
 

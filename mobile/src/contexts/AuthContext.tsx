@@ -4,8 +4,10 @@ import {
   useReducer,
   useEffect,
   useCallback,
+  useRef,
   type ReactNode,
 } from 'react';
+import { AppState } from 'react-native';
 import { Image } from 'expo-image';
 import {
   ApiError,
@@ -17,6 +19,9 @@ import {
 } from '../services/api';
 import { clearReminders } from '../services/reminders';
 import type { User, RegisterData, LoginResponse } from '../types';
+
+// cada cuánto se renueva el token, como mucho. Dura 30 días desde la última vez.
+const RENEW_EVERY_MS = 24 * 60 * 60 * 1000;
 
 interface AuthState {
   user: User | null;
@@ -38,6 +43,7 @@ interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => void;
+  changePassword: (actual: string, nueva: string) => Promise<void>;
   // después de editar el perfil, para que se vea en todas las pantallas.
   setUser: (user: User) => void;
   retryConnection: () => void;
@@ -93,15 +99,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     connectionError: false,
   });
 
-  const fetchProfile = useCallback(async (jwt: string) => {
-    try {
-      const data = await apiClient<User>('/auth/profile', {
-        headers: { Authorization: `Bearer ${jwt}` },
+  const renewedAt = useRef(0);
+
+  const startSession = useCallback(async (data: LoginResponse) => {
+    await setToken(data.access_token);
+    renewedAt.current = Date.now();
+    dispatch({
+      type: 'SET_AUTH',
+      payload: { user: data.user, token: data.access_token },
+    });
+  }, []);
+
+  // cambia el token por uno nuevo y trae los datos del usuario.
+  const renewSession = useCallback(
+    async (jwt: string) => {
+      const data = await apiClient<LoginResponse>('/auth/refresh', {
+        method: 'POST',
       });
-      dispatch({ type: 'SET_AUTH', payload: { user: data, token: jwt } });
+      // si mientras tanto cerró sesión o cambió la contraseña, este token ya no va.
+      if ((await getToken()) === jwt) await startSession(data);
+    },
+    [startSession],
+  );
+
+  const restoreSession = useCallback(async (jwt: string) => {
+    try {
+      await renewSession(jwt);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 0) {
-        // sin conexión: el token sigue siendo válido, no hay que borrarlo.
+      if (!(err instanceof ApiError && err.status === 401)) {
+        // sin conexión o falla del servidor: el token sigue sirviendo, no hay que borrarlo.
         dispatch({ type: 'CONNECTION_ERROR', payload: { token: jwt } });
         return;
       }
@@ -109,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await clearSession();
       dispatch({ type: 'LOGOUT' });
     }
-  }, []);
+  }, [renewSession]);
 
   // token vencido en medio del uso (cualquier pantalla): misma salida que logout.
   useEffect(() => {
@@ -122,17 +148,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     getToken().then((stored) => {
       if (stored) {
-        fetchProfile(stored);
+        restoreSession(stored);
       } else {
         dispatch({ type: 'SET_LOADING', payload: false });
       }
     });
-  }, [fetchProfile]);
+  }, [restoreSession]);
+
+  // el celular puede dejar la app abierta por semanas sin reiniciarla: también se renueva
+  // al volver a ella. Si falla no pasa nada, se intenta la próxima.
+  const { token } = state;
+  useEffect(() => {
+    if (!token) return;
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (
+        status === 'active' &&
+        Date.now() - renewedAt.current > RENEW_EVERY_MS
+      ) {
+        renewSession(token).catch(() => {});
+      }
+    });
+    return () => subscription.remove();
+  }, [token, renewSession]);
 
   const retryConnection = () => {
     if (!state.token) return;
     dispatch({ type: 'SET_LOADING', payload: true });
-    fetchProfile(state.token);
+    restoreSession(state.token);
   };
 
   const login = async (email: string, password: string) => {
@@ -140,11 +182,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    await setToken(data.access_token);
-    dispatch({
-      type: 'SET_AUTH',
-      payload: { user: data.user, token: data.access_token },
+    await startSession(data);
+  };
+
+  // el backend cierra las demás sesiones; esta sigue con el token nuevo que devuelve.
+  const changePassword = async (actual: string, nueva: string) => {
+    const data = await apiClient<LoginResponse>('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ actual, nueva }),
     });
+    await startSession(data);
   };
 
   const register = async (regData: RegisterData) => {
@@ -170,6 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         setUser,
+        changePassword,
         retryConnection,
       }}
     >

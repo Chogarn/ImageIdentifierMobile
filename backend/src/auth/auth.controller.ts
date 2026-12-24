@@ -34,6 +34,13 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@Request() req: AuthenticatedRequest) {
+    return this.authService.refresh(req.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('profile')
   getProfile(@Request() req: AuthenticatedRequest) {
     return this.authService.getProfile(req.user.userId);
@@ -52,11 +59,11 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @UseGuards(JwtAuthGuard)
   @Post('password')
-  @HttpCode(204)
-  async changePassword(
+  @HttpCode(200)
+  changePassword(
     @Body() dto: ChangePasswordDto,
     @Request() req: AuthenticatedRequest,
   ) {
-    await this.authService.changePassword(req.user.userId, dto);
+    return this.authService.changePassword(req.user.userId, dto);
   }
 }

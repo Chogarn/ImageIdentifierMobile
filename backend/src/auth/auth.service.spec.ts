@@ -116,17 +116,30 @@ describe('AuthService', () => {
   });
 
   describe('changePassword', () => {
-    it('guarda la nueva cifrada si la actual es correcta', async () => {
-      const user = { id: 'u1', password: await bcrypt.hash('clave-vieja', 4) };
+    it('guarda la nueva cifrada y deja sin efecto los tokens anteriores', async () => {
+      const user = {
+        id: 'u1',
+        email: 'a@x.com',
+        password: await bcrypt.hash('clave-vieja', 4),
+        tokenVersion: 3,
+      };
       usersRepository.findOne.mockResolvedValue(user);
+      usersRepository.save.mockResolvedValue(user);
+      jwtService.signAsync.mockResolvedValue('token-nuevo');
 
-      await service.changePassword('u1', {
+      const result = await service.changePassword('u1', {
         actual: 'clave-vieja',
         nueva: 'clave-nueva',
       });
 
       expect(usersRepository.save).toHaveBeenCalledWith(user);
       expect(await bcrypt.compare('clave-nueva', user.password)).toBe(true);
+      expect(result.access_token).toBe('token-nuevo');
+      expect(jwtService.signAsync).toHaveBeenCalledWith({
+        sub: 'u1',
+        email: 'a@x.com',
+        v: 4,
+      });
     });
 
     it('da 403 (no 401) si la actual está mal, y no guarda nada', async () => {

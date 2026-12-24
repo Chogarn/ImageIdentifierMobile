@@ -28,6 +28,10 @@ export class User {
   @Column()
   password!: string;
 
+  // va dentro de cada token: al subirlo (cambio de contraseña) dejan de valer los anteriores.
+  @Column({ type: 'int', default: 0 })
+  tokenVersion!: number;
+
   @CreateDateColumn()
   createdAt!: Date;
 }

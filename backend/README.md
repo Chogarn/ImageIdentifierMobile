@@ -13,6 +13,9 @@ NestJS 11 · TypeORM · PostgreSQL 16 (Docker) · JWT (Passport) · bcrypt · `@
 | POST | `/auth/register` | — | Crea un usuario (contraseña de 8 a 72 caracteres, con bcrypt) |
 | POST | `/auth/login` | — | Devuelve un JWT |
 | GET | `/auth/profile` | JWT | Datos del usuario logueado |
+| PATCH | `/auth/profile` | JWT | Cambia nombre, apellido o teléfono |
+| POST | `/auth/password` | JWT | Cambia la contraseña y cierra las demás sesiones |
+| POST | `/auth/refresh` | JWT | Token nuevo, con otros 30 días |
 | POST | `/identification/identify` | JWT | Sube una foto (multipart, campo `image`) y devuelve la identificación |
 | GET | `/identification/history?tipo=` | JWT | Historial del usuario, filtrable por `planta` / `animal` |
 | GET | `/identification/:id` | JWT | Una identificación con sus detalles |

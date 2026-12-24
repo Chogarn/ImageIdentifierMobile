@@ -10,6 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { User } from '../users/entities/user.entity';
 import { RegisterDto } from './dto/register.dto';
+import type { JwtPayload } from './auth-user';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -73,8 +74,7 @@ export class AuthService {
 
     const savedUser = await this.usersRepository.save(newUser);
 
-    const { password: _, ...userWithoutPassword } = savedUser;
-    return userWithoutPassword;
+    return toPublicUser(savedUser);
   }
 
   async login(loginDto: LoginDto) {
@@ -92,11 +92,23 @@ export class AuthService {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    const payload = { sub: user.id, email: user.email };
-    const token = await this.jwtService.signAsync(payload);
+    return this.createSession(user);
+  }
+
+  // un token nuevo, con otros 30 días. La app lo pide al abrirse.
+  async refresh(userId: string) {
+    return this.createSession(await this.findById(userId));
+  }
+
+  private async createSession(user: User) {
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      v: user.tokenVersion,
+    };
 
     return {
-      access_token: token,
+      access_token: await this.jwtService.signAsync(payload),
       user: toPublicUser(user),
     };
   }
@@ -117,8 +129,9 @@ export class AuthService {
     return toPublicUser(await this.usersRepository.save(user));
   }
 
-  // los tokens ya emitidos siguen valiendo hasta que vencen (1 día).
-  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
+  // cierra la sesión en todos los celulares: el que hizo el cambio sigue con el token que
+  // se devuelve acá.
+  async changePassword(userId: string, dto: ChangePasswordDto) {
     const user = await this.findById(userId);
 
     // 403 y no 401: con un 401 la app entiende que venció la sesión y la cierra.
@@ -127,7 +140,8 @@ export class AuthService {
     }
 
     user.password = await bcrypt.hash(dto.nueva, 10);
-    await this.usersRepository.save(user);
+    user.tokenVersion += 1;
+    return this.createSession(await this.usersRepository.save(user));
   }
 
   private async findById(userId: string): Promise<User> {

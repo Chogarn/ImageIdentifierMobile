@@ -16,7 +16,8 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret: configService.get('JWT_SECRET'),
-        signOptions: { expiresIn: '1d' },
+        // la app lo renueva al usarla (POST /auth/refresh): vence tras 30 días sin abrirla.
+        signOptions: { expiresIn: '30d' },
       }),
     }),
   ],
