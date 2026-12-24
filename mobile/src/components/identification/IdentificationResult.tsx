@@ -9,6 +9,7 @@ import { IdentificationImage } from './IdentificationImage';
 import { IdentificationDetails } from './IdentificationDetails';
 import { AlternativesPicker } from './AlternativesPicker';
 import { NotesSheet } from './NotesSheet';
+import { ShareSheet } from './ShareSheet';
 import { GardenCard } from '../garden/GardenCard';
 import { LocationCard } from '../map/LocationCard';
 import { formatDate } from '../../hooks/useIdentifications';
@@ -50,6 +51,7 @@ export function IdentificationResult({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [editingNotes, setEditingNotes] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const tipo = TIPO_STYLE[item.tipo] ?? TIPO_STYLE.desconocido;
   const isUnknown = item.tipo === 'desconocido';
   // lo que el usuario acaba de tocar, mientras se guarda: el corazón cambia al instante y,
@@ -108,6 +110,26 @@ export function IdentificationResult({
               color={COLORS.textPrimary}
             />
           </Pressable>
+          {!isUnknown && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Compartir"
+              onPress={() => setSharing(true)}
+              hitSlop={4}
+              style={[
+                styles.heroButton,
+                // al lado del corazón, si está.
+                onItemChange ? styles.share : styles.favorite,
+                { top: insets.top + 8 },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="share-variant-outline"
+                size={20}
+                color={COLORS.textPrimary}
+              />
+            </Pressable>
+          )}
           {onItemChange && !isUnknown && (
             <Pressable
               accessibilityRole="button"
@@ -115,7 +137,7 @@ export function IdentificationResult({
               accessibilityState={{ selected: favorite }}
               onPress={toggleFavorite}
               disabled={pendingFavorite !== null}
-              hitSlop={6}
+              hitSlop={4}
               style={[
                 styles.heroButton,
                 styles.favorite,
@@ -239,6 +261,7 @@ export function IdentificationResult({
         </View>
       </ScrollView>
       {/* fuera del ScrollView: adentro, con el teclado abierto, el primer toque solo lo cerraba. */}
+      {sharing && <ShareSheet item={item} onClose={() => setSharing(false)} />}
       {editingNotes && onItemChange && (
         <NotesSheet
           item={item}
@@ -265,6 +288,9 @@ const styles = StyleSheet.create({
   },
   favorite: {
     right: 16,
+  },
+  share: {
+    right: 66,
   },
   heroButton: {
     position: 'absolute',

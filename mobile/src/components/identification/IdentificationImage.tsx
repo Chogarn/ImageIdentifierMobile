@@ -13,6 +13,8 @@ interface IdentificationImageProps {
   // ruta del backend de donde bajar la foto; por defecto, la de la identificación.
   // (los diagnósticos tienen la suya: /identification/diagnoses/:id/image).
   imagePath?: string;
+  // avisa cuando la foto (o el ícono, si no se pudo cargar) ya se ve en pantalla.
+  onReady?: () => void;
 }
 
 // muestra la foto guardada (o un ícono del color del tipo si no hay foto) de una identificación. La pide al backend con el token,
@@ -22,6 +24,7 @@ export function IdentificationImage({
   style,
   iconSize = 32,
   imagePath = `/identification/${item.id}/image`,
+  onReady,
 }: IdentificationImageProps) {
   const [token, setToken] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -75,7 +78,11 @@ export function IdentificationImage({
         }
         contentFit="cover"
         transition={150}
-        onError={() => setFailed(true)}
+        onDisplay={onReady}
+        onError={() => {
+          setFailed(true);
+          onReady?.();
+        }}
       />
     </View>
   );
