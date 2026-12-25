@@ -112,7 +112,14 @@ export async function apiClient<T = unknown>(
     if (response.status === 429 && message?.startsWith('ThrottlerException')) {
       throw new ApiError('Demasiados intentos. Esperá un minuto y reintentá.', 429);
     }
-    throw new ApiError(message || 'Error en la solicitud', response.status);
+    // estos también los arma Nest en inglés.
+    if (response.status === 413) {
+      throw new ApiError('La foto es muy pesada. Probá con otra.', 413);
+    }
+    if (message === 'Internal server error') {
+      throw new ApiError('Algo falló en el servidor. Reintentá en un rato.', response.status);
+    }
+    throw new ApiError(message || 'No pudimos completar el pedido.', response.status);
   }
 
   return data as T;
