@@ -25,6 +25,7 @@ import { IdentificationService } from './identification.service';
 import type { AuthenticatedRequest } from '../auth/auth-user';
 import { IdentifyDto } from './dto/identify.dto';
 import { UpdateIdentificationDto } from './dto/update-identification.dto';
+import type { Photo } from './entities/photo.entity';
 import { detectImageType, type ImageMimeType } from './image-type';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -45,15 +46,10 @@ function validateImage(file?: Express.Multer.File): ImageMimeType {
   return mimeType;
 }
 
-// manda una foto guardada en uploads. Las fotos no cambian nunca: el teléfono puede cachearlas.
-function sendImage(res: Response, imageFile: string, uploadsDir: string) {
+// manda una foto guardada. Las fotos no cambian nunca: el teléfono puede cachearlas.
+function sendImage(res: Response, photo: Photo) {
   res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
-  res.sendFile(imageFile, { root: uploadsDir }, (err) => {
-    // ej: la fila existe pero el archivo se borró a mano de la carpeta.
-    if (err && !res.headersSent) {
-      res.status(404).json({ message: 'Foto no encontrada' });
-    }
-  });
+  res.type(photo.mimeType).send(photo.data);
 }
 
 @Controller('identification')
@@ -117,12 +113,10 @@ export class IdentificationController {
     @Request() req: AuthenticatedRequest,
     @Res() res: Response,
   ) {
-    const imageFile = await this.identificationService.getImageFile(
-      id,
-      req.user.userId,
+    sendImage(
+      res,
+      await this.identificationService.getImage(id, req.user.userId),
     );
-
-    sendImage(res, imageFile, this.identificationService.uploadsDir);
   }
 
   // diagnostica una planta ya identificada con una foto de cerca. Usa una llamada a Gemini
@@ -189,12 +183,13 @@ export class IdentificationController {
     @Request() req: AuthenticatedRequest,
     @Res() res: Response,
   ) {
-    const imageFile = await this.identificationService.getDiagnosisImageFile(
-      diagnosisId,
-      req.user.userId,
+    sendImage(
+      res,
+      await this.identificationService.getDiagnosisImage(
+        diagnosisId,
+        req.user.userId,
+      ),
     );
-
-    sendImage(res, imageFile, this.identificationService.uploadsDir);
   }
 
   // apodo, notas y favorita. No llama a Gemini.

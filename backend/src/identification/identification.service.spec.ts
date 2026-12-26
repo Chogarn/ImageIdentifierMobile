@@ -7,6 +7,7 @@ import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
 import { Correction } from './entities/correction.entity';
 import { DeletedAccountUsage } from './entities/deleted-account-usage.entity';
+import { Photo } from './entities/photo.entity';
 import { User } from '../users/entities/user.entity';
 import { sanitizeAlternativas } from './identification-detalles';
 
@@ -31,6 +32,7 @@ describe('IdentificationService', () => {
     save: jest.fn(),
   };
   const deletedAccountUsageRepository = { count: jest.fn() };
+  const photoRepository = { findOne: jest.fn() };
   const config = { get: jest.fn() };
 
   beforeEach(async () => {
@@ -54,6 +56,7 @@ describe('IdentificationService', () => {
           provide: getRepositoryToken(DeletedAccountUsage),
           useValue: deletedAccountUsageRepository,
         },
+        { provide: getRepositoryToken(Photo), useValue: photoRepository },
       ],
     }).compile();
 
@@ -69,7 +72,6 @@ describe('IdentificationService', () => {
       const steps: string[] = [];
       const manager = {
         findOne: jest.fn(),
-        find: jest.fn().mockResolvedValue([{ id: 'x', imageFile: null }]),
         query: jest.fn(() => Promise.resolve(steps.push('uso'))),
         delete: jest.fn((entity: { name: string }) =>
           Promise.resolve(steps.push(entity.name)),
@@ -89,14 +91,6 @@ describe('IdentificationService', () => {
         userId: 'user-1',
       });
       expect(manager.delete).toHaveBeenCalledWith(User, { id: 'user-1' });
-      // las que el usuario ya había borrado del historial también se van, con su foto.
-      expect(manager.find).toHaveBeenCalledWith(
-        Identification,
-        expect.objectContaining({
-          where: { userId: 'user-1' },
-          withDeleted: true,
-        }),
-      );
     });
   });
 
@@ -169,24 +163,37 @@ describe('IdentificationService', () => {
     });
   });
 
-  describe('getImageFile', () => {
-    it('devuelve el archivo de la foto del usuario', async () => {
+  describe('getImage', () => {
+    it('devuelve la foto del usuario', async () => {
+      const photo = { name: 'a.jpeg', mimeType: 'image/jpeg' };
       repository.findOne.mockResolvedValue({ id: 'id-1', imageFile: 'a.jpeg' });
+      photoRepository.findOne.mockResolvedValue(photo);
 
-      await expect(service.getImageFile('id-1', 'user-1')).resolves.toBe(
-        'a.jpeg',
-      );
+      await expect(service.getImage('id-1', 'user-1')).resolves.toBe(photo);
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: 'id-1', userId: 'user-1' },
+      });
+      expect(photoRepository.findOne).toHaveBeenCalledWith({
+        where: { name: 'a.jpeg', userId: 'user-1' },
       });
     });
 
     it('lanza 404 si la identificación no tiene foto', async () => {
       repository.findOne.mockResolvedValue({ id: 'id-1', imageFile: null });
 
-      await expect(
-        service.getImageFile('id-1', 'user-1'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.getImage('id-1', 'user-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(photoRepository.findOne).not.toHaveBeenCalled();
+    });
+
+    it('lanza 404 si la foto no está guardada', async () => {
+      repository.findOne.mockResolvedValue({ id: 'id-1', imageFile: 'a.jpeg' });
+      photoRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.getImage('id-1', 'user-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 

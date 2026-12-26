@@ -63,7 +63,7 @@ export class Identification {
   @Column({ default: false })
   favorita!: boolean;
 
-  // nombre del archivo de la foto dentro de la carpeta de uploads (ej: "<uuid>.jpeg").
+  // nombre de la foto en la tabla photos (ej: "<uuid>.jpeg").
   // null en las identificaciones viejas, de antes de que se guardaran las fotos.
   @Column({ type: 'varchar', nullable: true })
   imageFile!: string | null;

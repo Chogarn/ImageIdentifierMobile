@@ -36,7 +36,7 @@ La API de Gemini se usa en su capa gratuita, y el backend se asegura de no salir
 - **Tope por minuto** (`GEMINI_RPM_LIMIT`, 8 por defecto): ventana deslizante en memoria.
 - **Rate limiting** global y más estricto en login, registro, identificación y diagnóstico.
 - Imágenes de 5 MB como máximo, con chequeo de tipo MIME.
-- La foto se guarda en disco recién cuando Gemini respondió bien, así no quedan archivos huérfanos.
+- La foto se guarda en Postgres (tabla `photos`) recién cuando Gemini respondió bien y en la misma transacción que la identificación: se guardan las dos o ninguna.
 - Las fotos solo se sirven a través de endpoints autenticados, nunca como archivos estáticos públicos.
 
 ## Correrlo en local

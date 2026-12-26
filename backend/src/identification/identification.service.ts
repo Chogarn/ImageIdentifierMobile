@@ -1,6 +1,5 @@
 import {
   Injectable,
-  Logger,
   BadGatewayException,
   BadRequestException,
   NotFoundException,
@@ -14,12 +13,11 @@ import { Diagnosis } from './entities/diagnosis.entity';
 import type { UpdateIdentificationDto } from './dto/update-identification.dto';
 import { Correction } from './entities/correction.entity';
 import { DeletedAccountUsage } from './entities/deleted-account-usage.entity';
+import { Photo } from './entities/photo.entity';
 import { User } from '../users/entities/user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Between, EntityManager, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
-import { mkdir, readFile, unlink, writeFile } from 'fs/promises';
-import { join, resolve } from 'path';
 import {
   ALTERNATIVAS_SCHEMA,
   DETALLES_ANIMAL_SCHEMA,
@@ -32,7 +30,7 @@ import {
   type IdentificationDetalles,
 } from './identification-detalles';
 
-// formatos de foto que se guardan en disco. El controller ya rechaza todo lo que no sea uno
+// formatos de foto que se guardan. El controller ya rechaza todo lo que no sea uno
 // de estos (mirando los bytes, ver image-type.ts); esto queda como segunda barrera.
 const STORABLE_IMAGE_EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpeg',
@@ -104,9 +102,6 @@ export class IdentificationService {
   // timestamps (ms) de las últimas llamadas a Gemini, para el cupo por minuto.
   // vive en memoria del proceso: alcanza para un proyecto personal de un solo backend.
   private geminiCallTimestamps: number[] = [];
-  // carpeta donde se guardan las fotos subidas (configurable con UPLOADS_DIR).
-  readonly uploadsDir: string;
-  private readonly logger = new Logger(IdentificationService.name);
 
   // el constructor del servicio de identificación inyecta el ConfigService para acceder a las variables de entorno y el repositorio de identificaciones para interactuar con la base de datos.
   constructor(
@@ -119,12 +114,11 @@ export class IdentificationService {
     private readonly correctionRepository: Repository<Correction>,
     @InjectRepository(DeletedAccountUsage)
     private readonly deletedAccountUsageRepository: Repository<DeletedAccountUsage>,
+    @InjectRepository(Photo)
+    private readonly photoRepository: Repository<Photo>,
   ) {
     const apiKey = this.configService.get<string>('GEMINI_API_KEY');
     this.genAI = new GoogleGenerativeAI(apiKey as string);
-    this.uploadsDir = resolve(
-      this.configService.get<string>('UPLOADS_DIR') ?? 'uploads',
-    );
   }
 
   // corta ANTES de llamar a Gemini si nos acercamos al free tier (diario o por minuto),
@@ -182,57 +176,31 @@ export class IdentificationService {
   // borra al usuario con todo lo suyo, fotos incluidas. No se puede deshacer.
   // De sus llamadas a Gemini queda solo la fecha, para que el tope diario siga contándolas.
   async deleteUserAndData(userId: string): Promise<void> {
-    const files = await this.identificationRepository.manager.transaction(
-      async (manager) => {
-        // con el usuario bloqueado no puede entrar una foto nueva mientras se borra.
-        await manager.findOne(User, {
-          where: { id: userId },
-          lock: { mode: 'pessimistic_write' },
-        });
+    await this.identificationRepository.manager.transaction(async (manager) => {
+      // con el usuario bloqueado no puede entrar una foto nueva mientras se borra.
+      await manager.findOne(User, {
+        where: { id: userId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-        const identifications = await manager.find(Identification, {
-          select: { id: true, imageFile: true },
-          where: { userId },
-          withDeleted: true,
-        });
-        const diagnoses = await manager.find(Diagnosis, {
-          select: { id: true, imageFile: true },
-          where: { userId },
-        });
-
-        // el tope mira solo el día de hoy: con dos días sobra, y no se guarda de más.
-        // userId es uuid en identifications y texto en las otras dos.
-        await manager.query(
-          `INSERT INTO deleted_account_usage ("createdAt")
+      // el tope mira solo el día de hoy: con dos días sobra, y no se guarda de más.
+      // userId es uuid en identifications y texto en las otras dos.
+      await manager.query(
+        `INSERT INTO deleted_account_usage ("createdAt")
            SELECT u."createdAt" FROM (
              SELECT "userId"::text, "createdAt" FROM identifications
              UNION ALL SELECT "userId", "createdAt" FROM diagnoses
              UNION ALL SELECT "userId", "createdAt" FROM corrections
            ) u
            WHERE u."userId" = $1 AND u."createdAt" > now() - interval '2 days'`,
-          [userId],
-        );
-
-        // las correcciones no tienen clave foránea. Lo demás (identificaciones,
-        // diagnósticos, jardín y riegos) se borra en cascada con el usuario.
-        await manager.delete(Correction, { userId });
-        await manager.delete(User, { id: userId });
-
-        return [...identifications, ...diagnoses].map((row) => row.imageFile);
-      },
-    );
-
-    // recién con la base confirmada: si la transacción fallara, las fotos siguen estando.
-    for (const file of files) {
-      if (!file) continue;
-      await unlink(join(this.uploadsDir, file)).catch(
-        (error: NodeJS.ErrnoException) => {
-          if (error.code !== 'ENOENT') {
-            this.logger.error(`No se pudo borrar la foto ${file}`, error.stack);
-          }
-        },
+        [userId],
       );
-    }
+
+      // las correcciones no tienen clave foránea. Lo demás (identificaciones,
+      // diagnósticos, fotos, jardín y riegos) se borra en cascada con el usuario.
+      await manager.delete(Correction, { userId });
+      await manager.delete(User, { id: userId });
+    });
   }
 
   // el método identify recibe una imagen, la procesa utilizando el modelo de IA generativa y guarda el resultado en la base de datos.
@@ -300,9 +268,6 @@ export class IdentificationService {
       const result = await model.generateContent([prompt, imagePart]);
       const parsed = JSON.parse(result.response.text()) as IdentificationResult;
 
-      // la foto se guarda recién cuando Gemini respondió bien, para no dejar archivos huérfanos.
-      const imageFile = await this.storeImage(imageBuffer, mimeType);
-
       const {
         detallesPlanta,
         detallesAnimal,
@@ -323,20 +288,23 @@ export class IdentificationService {
           detallesPlanta,
           detallesAnimal,
         ),
-        imageFile,
         latitude: location?.latitude ?? null,
         longitude: location?.longitude ?? null,
         userId,
       });
 
-      try {
-        return await this.identificationRepository.save(newIdentification);
-      } catch (saveError) {
-        if (imageFile) {
-          await unlink(join(this.uploadsDir, imageFile)).catch(() => {});
-        }
-        throw saveError;
-      }
+      // la foto y la fila se guardan juntas o no se guarda ninguna.
+      return await this.identificationRepository.manager.transaction(
+        async (manager) => {
+          newIdentification.imageFile = await this.storeImage(
+            manager,
+            imageBuffer,
+            mimeType,
+            userId,
+          );
+          return manager.save(newIdentification);
+        },
+      );
     } catch (error) {
       console.error('Error en identificación:', error);
       throw new BadGatewayException(
@@ -385,23 +353,23 @@ export class IdentificationService {
       ]);
       const parsed = JSON.parse(result.response.text()) as DiagnosisResult;
 
-      const imageFile = await this.storeImage(imageBuffer, mimeType);
-
       const diagnosis = this.diagnosisRepository.create({
         ...parsed,
         identificationId,
         userId,
-        imageFile,
       });
 
-      try {
-        return await this.diagnosisRepository.save(diagnosis);
-      } catch (saveError) {
-        if (imageFile) {
-          await unlink(join(this.uploadsDir, imageFile)).catch(() => {});
-        }
-        throw saveError;
-      }
+      return await this.diagnosisRepository.manager.transaction(
+        async (manager) => {
+          diagnosis.imageFile = await this.storeImage(
+            manager,
+            imageBuffer,
+            mimeType,
+            userId,
+          );
+          return manager.save(diagnosis);
+        },
+      );
     } catch (error) {
       console.error('Error en diagnóstico:', error);
       throw new BadGatewayException(
@@ -494,7 +462,7 @@ export class IdentificationService {
       },
     });
 
-    const imagePart = await this.readStoredImage(item.imageFile);
+    const imagePart = await this.readStoredImage(item);
     const prompt = [
       `El usuario indica que ${imagePart ? 'esta foto muestra' : 'su identificación es'} ${esPlanta ? 'la planta' : 'el animal'} ${elegida.nombreComun} (${elegida.nombreCientifico}). Tomalo como cierto.`,
       'Completá familia y una descripción de máximo 2 oraciones, y',
@@ -528,22 +496,21 @@ export class IdentificationService {
     }
   }
 
-  // lee una foto guardada para volver a mandarla a Gemini. null si no hay o no se puede leer.
-  private async readStoredImage(imageFile: string | null) {
-    if (!imageFile) return null;
+  // lee una foto guardada para volver a mandarla a Gemini. null si no hay.
+  private async readStoredImage(item: Identification) {
+    if (!item.imageFile) return null;
 
-    const extension = imageFile.split('.').pop() ?? '';
-    const mimeType = Object.keys(STORABLE_IMAGE_EXTENSIONS).find(
-      (key) => STORABLE_IMAGE_EXTENSIONS[key] === extension,
-    );
-    if (!mimeType) return null;
+    const photo = await this.photoRepository.findOne({
+      where: { name: item.imageFile, userId: item.userId },
+    });
+    if (!photo) return null;
 
-    try {
-      const data = await readFile(join(this.uploadsDir, imageFile));
-      return { inlineData: { data: data.toString('base64'), mimeType } };
-    } catch {
-      return null;
-    }
+    return {
+      inlineData: {
+        data: photo.data.toString('base64'),
+        mimeType: photo.mimeType,
+      },
+    };
   }
 
   // diagnósticos de una planta del usuario, del más nuevo al más viejo.
@@ -571,17 +538,13 @@ export class IdentificationService {
       .getMany();
   }
 
-  // nombre del archivo de la foto de un diagnóstico del usuario, o 404.
-  async getDiagnosisImageFile(id: string, userId: string): Promise<string> {
+  // la foto de un diagnóstico del usuario, o 404.
+  async getDiagnosisImage(id: string, userId: string): Promise<Photo> {
     const found = await this.diagnosisRepository.findOne({
       where: { id, userId },
     });
 
-    if (!found?.imageFile) {
-      throw new NotFoundException('Foto no encontrada');
-    }
-
-    return found.imageFile;
+    return this.findPhoto(found?.imageFile, userId);
   }
 
   // se queda solo con el bloque de detalles que corresponde al tipo (Gemini podría mandar los dos).
@@ -599,31 +562,44 @@ export class IdentificationService {
     return null;
   }
 
-  // guarda la foto en la carpeta de uploads y devuelve el nombre del archivo, o null si el formato no se guarda.
+  // guarda la foto en la tabla photos y devuelve su nombre, o null si el formato no se guarda.
+  // Recibe el manager para entrar en la misma transacción que la fila que la usa.
   private async storeImage(
+    manager: EntityManager,
     imageBuffer: Buffer,
     mimeType: string,
+    userId: string,
   ): Promise<string | null> {
     const extension = STORABLE_IMAGE_EXTENSIONS[mimeType];
     if (!extension) {
       return null;
     }
 
-    const fileName = `${randomUUID()}.${extension}`;
-    await mkdir(this.uploadsDir, { recursive: true });
-    await writeFile(join(this.uploadsDir, fileName), imageBuffer);
-    return fileName;
+    const name = `${randomUUID()}.${extension}`;
+    await manager.insert(Photo, { name, mimeType, data: imageBuffer, userId });
+    return name;
   }
 
-  // devuelve el nombre del archivo de la foto de una identificación del usuario, o 404 si no tiene foto.
-  async getImageFile(id: string, userId: string): Promise<string> {
+  // la foto de una identificación del usuario, o 404 si no tiene.
+  async getImage(id: string, userId: string): Promise<Photo> {
     const found = await this.getOne(id, userId);
 
-    if (!found.imageFile) {
-      throw new NotFoundException('Esta identificación no tiene foto');
+    return this.findPhoto(found.imageFile, userId);
+  }
+
+  private async findPhoto(
+    name: string | null | undefined,
+    userId: string,
+  ): Promise<Photo> {
+    const photo = name
+      ? await this.photoRepository.findOne({ where: { name, userId } })
+      : null;
+
+    if (!photo) {
+      throw new NotFoundException('Foto no encontrada');
     }
 
-    return found.imageFile;
+    return photo;
   }
 
   // el método getHistory recupera el historial de identificaciones de un usuario, opcionalmente filtrando por tipo de identificación.

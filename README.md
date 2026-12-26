@@ -38,7 +38,6 @@ Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS**
 flowchart LR
     M["📱 App mobile<br/>Expo / React Native"] -->|"REST + JWT<br/>multipart (fotos)"| B
     B["⚙️ API<br/>NestJS"] --> DB[("PostgreSQL<br/>TypeORM")]
-    B --> FS[("Fotos en disco")]
     B -->|"imagen + prompt<br/>+ JSON schema"| G["✨ Google Gemini"]
 ```
 
@@ -55,7 +54,7 @@ mobile/     Expo + React Native                         → ver mobile/README.md
 
 **Respuestas estructuradas.** A Gemini se le pasa un *JSON schema* de respuesta, así que el backend recibe siempre objetos con la forma esperada (enums para tipo, confianza, estado de salud, urgencia) en lugar de texto libre que haya que interpretar.
 
-**Fotos privadas.** Las imágenes se guardan en disco y solo se sirven por endpoints autenticados que verifican que la foto sea del usuario. La app mobile las pide con el JWT en los headers.
+**Fotos privadas.** Las imágenes se guardan en Postgres, en una tabla aparte, y solo se sirven por endpoints autenticados que verifican que la foto sea del usuario. La app mobile las pide con el JWT en los headers.
 
 **Fotos livianas.** La app achica cada foto a 1024 px de ancho antes de subirla. Eso hace la subida más rápida, baja la latencia de la IA y estira la cuota gratuita.
 
