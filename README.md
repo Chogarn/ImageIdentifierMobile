@@ -12,13 +12,13 @@ App mobile para **identificar plantas y animales con una foto**, usando IA gener
 
 Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS** con **PostgreSQL**.
 
-<!--
 ## Capturas
 
-| Inicio | Cámara | Ficha | Diagnóstico | Colección |
+| Inicio | Ficha | Diagnóstico | Colección | Mapa |
 |---|---|---|---|---|
-| ![Inicio](docs/screenshots/inicio.png) | ![Cámara](docs/screenshots/camara.png) | ![Ficha](docs/screenshots/ficha.png) | ![Diagnóstico](docs/screenshots/diagnostico.png) | ![Colección](docs/screenshots/coleccion.png) |
--->
+| ![Inicio](docs/screenshots/inicio.png) | ![Ficha](docs/screenshots/ficha.png) | ![Diagnóstico](docs/screenshots/diagnostico.png) | ![Colección](docs/screenshots/coleccion.png) | ![Mapa](docs/screenshots/mapa.png) |
+
+<sub>Datos de ejemplo. Fotos de Wikimedia Commons, recortadas por la app: [lavanda](https://commons.wikimedia.org/wiki/File:Lavandula_angustifolia_%28English_lavender%29_%28SaatPilot%29.jpg) de Steffen Bauer ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [hibisco](https://commons.wikimedia.org/wiki/File:Starr_080716-9289_Hibiscus_rosa-sinensis.jpg) de Forest & Kim Starr ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), [hornero](https://commons.wikimedia.org/wiki/File:Furnarius_rufus_216322193.jpg) de Ezequiel Racker ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [carpincho](https://commons.wikimedia.org/wiki/File:Capybara_mother_with_pups.jpg) de Marie Hale ([CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)), [hoja amarilla](https://commons.wikimedia.org/wiki/File:Starr-190305-0249-Ipomoea_pes_caprae_subsp_brasiliensis-with_Cercospora_Leaf_Spot_on_leaves-Waihee_Coastal_Preserve-Maui_%2848296061741%29.jpg) de Forest & Kim Starr ([CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)), [hoja del diagnóstico](https://commons.wikimedia.org/wiki/File:Starr-130915-1581-Ipomoea_pes_caprae_subsp_brasiliensis-leaf_with_Cercospora_leaf_spot-West_Coast-Laysan_%2825132105951%29.jpg) de Forest & Kim Starr ([CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/)) y [costilla de Adán](https://commons.wikimedia.org/wiki/File:Monstera_deliciosa_at_Accademia_del_Bello_%28Elba%29.jpg) de Westernelba (CC0). Mapa: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright).</sub>
 
 ## Funcionalidades
 
