@@ -142,6 +142,54 @@ describe('FreeAi', () => {
     expect(gemmaPrompts[1]).not.toContain('Monstera deliciosa (');
   });
 
+  it('no repite el nombre común entre la principal y las alternativas', async () => {
+    const especie = (nombre: string, commonNames?: string[]) => ({
+      score: 0.4,
+      species: { scientificNameWithoutAuthor: nombre, commonNames },
+    });
+    const alternativa = (nombreCientifico: string) => ({
+      nombreCientifico,
+      nombreComun: 'costilla de adan ',
+      diferencia: 'x',
+    });
+    mockServices(
+      () =>
+        response({
+          results: [
+            especie('Monstera deliciosa'),
+            especie('Monstera adansonii', [
+              'Costilla de Adán',
+              'Monstera mono',
+            ]),
+            especie('Philodendron bipinnatifidum'),
+          ],
+        }),
+      [
+        { tipo: 'planta', especies: [] },
+        {
+          nombreComun: 'Costilla de Adán',
+          familia: 'Araceae',
+          descripcion: 'x',
+          detallesPlanta,
+          alternativas: [
+            alternativa('Monstera adansonii'),
+            alternativa('Philodendron bipinnatifidum'),
+          ],
+        },
+      ],
+    );
+
+    await expect(
+      new FreeAi(config(ENV)).identify(photo),
+    ).resolves.toMatchObject({
+      nombreComun: 'Costilla de Adán',
+      alternativas: [
+        { nombreComun: 'Monstera mono' },
+        { nombreComun: 'Philodendron bipinnatifidum' },
+      ],
+    });
+  });
+
   const hornero = {
     tipo: 'animal',
     especies: [

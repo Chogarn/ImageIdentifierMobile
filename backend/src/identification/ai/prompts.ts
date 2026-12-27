@@ -13,7 +13,7 @@ export const PROMPT_DETALLES_ANIMAL =
   'completá detallesAnimal (y no detallesPlanta): hábitat y alimentación en una oración cada uno, y su peligrosidad para las personas con qué hacer si te lo cruzás.';
 
 export const PROMPT_NOMBRE_COMUN =
-  'nombreComun (también en cada alternativa): el nombre popular en español con el que se la conoce en Argentina o Latinoamérica (por ejemplo "Costilla de Adán", no "Monstera deliciosa"); nunca repitas el nombre científico. Solo si de verdad no tiene nombre común en español, usá el más difundido en otro idioma.';
+  'nombreComun (también en cada alternativa): el nombre popular en español con el que se la conoce en Argentina o Latinoamérica (por ejemplo "Costilla de Adán", no "Monstera deliciosa"); nunca repitas el nombre científico. Cada especie lleva un nombre distinto: si dos comparten el nombre popular, en la alternativa usá otro que la distinga. Solo si de verdad no tiene nombre común en español, usá el más difundido en otro idioma.';
 
 export const DIAGNOSIS_SCHEMA = {
   type: 'object',

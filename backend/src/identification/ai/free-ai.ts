@@ -30,6 +30,8 @@ interface Candidate extends Especie {
   // cuando se equivoca.
   probabilidad: number | null;
   familia?: string;
+  // todos los nombres comunes que da Pl@ntNet.
+  nombresComunes?: string[];
 }
 
 interface Guess {
@@ -143,6 +145,8 @@ export class FreeAi extends SpeciesAi {
       photo,
     );
 
+    const usados = new Set([normalizar(ficha.nombreComun)]);
+
     return {
       tipo: guess.tipo,
       nombreComun: ficha.nombreComun,
@@ -160,7 +164,7 @@ export class FreeAi extends SpeciesAi {
         );
         return {
           nombreCientifico: otra.nombreCientifico,
-          nombreComun: textos?.nombreComun ?? otra.nombreComun,
+          nombreComun: nombreSinRepetir(otra, textos?.nombreComun, usados),
           probabilidad: otra.probabilidad,
           diferencia: textos?.diferencia ?? '',
         };
@@ -221,6 +225,7 @@ export class FreeAi extends SpeciesAi {
         nombreComun:
           species.commonNames?.join(', ') ||
           species.scientificNameWithoutAuthor,
+        nombresComunes: species.commonNames,
         familia: species.family?.scientificNameWithoutAuthor,
         probabilidad: Math.round(score * 100),
       }));
@@ -313,6 +318,25 @@ function identifiedFichaSchema(tipo: 'planta' | 'animal'): JsonSchema {
     },
     required: ['nombreComun', ...base.required, 'alternativas'],
   };
+}
+
+const normalizar = (nombre: string) =>
+  nombre.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+// el nombre de una alternativa, distinto de los que ya se usaron (y lo anota como usado).
+// A varias especies parecidas les dicen igual ("Costilla de Adán"), y en la app no se
+// distinguirían. Si no queda otro nombre común, va el científico.
+function nombreSinRepetir(
+  especie: Candidate,
+  nombreDeGemma: string | undefined,
+  usados: Set<string>,
+): string {
+  const nombre =
+    [nombreDeGemma, ...(especie.nombresComunes ?? [])].find(
+      (n) => n?.trim() && !usados.has(normalizar(n)),
+    ) ?? especie.nombreCientifico;
+  usados.add(normalizar(nombre));
+  return nombre;
 }
 
 // Gemma a veces envuelve el JSON en ```json … ```.
