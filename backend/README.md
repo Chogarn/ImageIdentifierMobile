@@ -35,7 +35,7 @@ Pl@ntNet y Cloudflare se usan en sus planes gratis, y el backend se asegura de n
 - **Tope diario** (`FREE_AI_DAILY_LIMIT`, 300 por defecto): antes de cada llamada se cuentan las identificaciones, los diagnósticos y las correcciones del día, incluidas las de cuentas borradas (`deleted_account_usage`, solo la fecha). Las identificaciones borradas también cuentan (`withDeleted`), así que borrar historial no libera cupo.
 - **Tope por minuto** (`FREE_AI_RPM_LIMIT`, 20 por defecto): ventana deslizante en memoria.
 - **Rate limiting** global y más estricto en login, registro, identificación y diagnóstico.
-- Imágenes de 5 MB como máximo, con chequeo de tipo MIME.
+- Imágenes de 4 MB como máximo, con chequeo de tipo MIME.
 - La foto se guarda en Postgres (tabla `photos`) recién cuando la IA respondió bien y en la misma transacción que la identificación: se guardan las dos o ninguna.
 - Las fotos solo se sirven a través de endpoints autenticados, nunca como archivos estáticos públicos.
 
@@ -66,10 +66,21 @@ Las tablas solo cambian con migraciones (`src/database/migrations/`). Después d
 
 ```bash
 npm run migration:generate -- src/database/migrations/NombreDelCambio
+```
+
+Agregar la migración nueva (y la entidad, si es nueva) a las listas de `src/database/entities.ts`, y aplicarla:
+
+```bash
 npm run migration:run
 ```
 
 Antes de aplicarla hay que leer el archivo generado: si cambia el nombre o el tipo de una columna, TypeORM suele borrarla y crearla de nuevo, con pérdida de datos. `npm run start:dev` aplica las pendientes antes de arrancar; `npm run start` y `npm run start:prod`, no.
+
+## Preparado para Vercel y Neon
+
+Todavía no está publicado. `vercel.json` fija la región (Frankfurt) y el paso de compilación, que en producción también aplica las migraciones pendientes; si una falla, esa versión no se publica.
+
+Con `DATABASE_URL` (la dirección con pool que da Neon) el backend ignora los `DB_*` y se conecta con SSL. Las migraciones usan la misma dirección sin `-pooler`.
 
 ## Scripts
 

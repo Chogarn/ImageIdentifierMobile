@@ -1,0 +1,30 @@
+import { AuthAttempt } from '../auth/entities/auth-attempt.entity';
+import { GardenPlant } from '../garden/entities/garden-plant.entity';
+import { Watering } from '../garden/entities/watering.entity';
+import { Correction } from '../identification/entities/correction.entity';
+import { DeletedAccountUsage } from '../identification/entities/deleted-account-usage.entity';
+import { Diagnosis } from '../identification/entities/diagnosis.entity';
+import { Identification } from '../identification/entities/identification.entity';
+import { Photo } from '../identification/entities/photo.entity';
+import { User } from '../users/entities/user.entity';
+import { InitialSchema1798364988494 } from './migrations/1798364988494-InitialSchema';
+import { AuthAttempts1798365703059 } from './migrations/1798365703059-AuthAttempts';
+
+// las tablas y las migraciones, escritas una por una: buscarlas por nombre de archivo falla
+// si el hosting empaqueta el código. database-options.spec.ts avisa si falta alguna.
+export const ENTITIES = [
+  AuthAttempt,
+  Correction,
+  DeletedAccountUsage,
+  Diagnosis,
+  GardenPlant,
+  Identification,
+  Photo,
+  User,
+  Watering,
+];
+
+export const MIGRATIONS = [
+  InitialSchema1798364988494,
+  AuthAttempts1798365703059,
+];

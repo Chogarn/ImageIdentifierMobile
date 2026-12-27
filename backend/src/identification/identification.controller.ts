@@ -28,7 +28,8 @@ import { UpdateIdentificationDto } from './dto/update-identification.dto';
 import type { Photo } from './entities/photo.entity';
 import { detectImageType, type ImageMimeType } from './image-type';
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+// Vercel corta los pedidos y las respuestas de más de 4,5 MB.
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 // devuelve el tipo real de la foto, leído de sus bytes (el mimetype que manda el cliente no se usa).
 function validateImage(file?: Express.Multer.File): ImageMimeType {
