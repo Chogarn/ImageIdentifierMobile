@@ -1,4 +1,4 @@
-# ImageIdentifier — Backend
+# Plant Identifier — Backend
 
 API REST en **NestJS** que usa la app mobile. Maneja usuarios, guarda las fotos y identifica plantas con **Pl@ntNet**. Los textos de la ficha y los diagnósticos los escribe **Gemma 4**, en Cloudflare Workers AI.
 

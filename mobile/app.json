@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "ImageIdentifier",
-    "slug": "ImageIdentifier",
+    "name": "Plant Identifier",
+    "slug": "plant-identifier",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -37,8 +37,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "ImageIdentifier necesita acceder a la cámara para identificar plantas.",
-          "photosPermission": "ImageIdentifier necesita acceder a tus fotos para identificar plantas."
+          "cameraPermission": "Plant Identifier necesita acceder a la cámara para identificar plantas.",
+          "photosPermission": "Plant Identifier necesita acceder a tus fotos para identificar plantas."
         }
       ],
       "expo-image",

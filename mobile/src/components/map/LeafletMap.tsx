@@ -5,7 +5,7 @@ import { COLORS } from '../../config/constants';
 import type { Identification } from '../../types';
 
 // OpenStreetMap pide que cada app se identifique al pedir mosaicos.
-const USER_AGENT = 'ImageIdentifierMobile/1.0 (app personal de aprendizaje)';
+const USER_AGENT = 'PlantIdentifier/1.0 (app personal de aprendizaje)';
 
 // huellas (hash SHA-256) de Leaflet 1.9.4, las mismas que publica leafletjs.com/download.html.
 // Si el CDN sirviera un archivo distinto (ej: modificado por un atacante), el WebView no lo

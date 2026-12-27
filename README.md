@@ -1,6 +1,6 @@
-# 🌿 ImageIdentifier
+# 🌿 Plant Identifier
 
-[![CI](https://github.com/Chogarn/ImageIdentifierMobile/actions/workflows/ci.yml/badge.svg)](https://github.com/Chogarn/ImageIdentifierMobile/actions/workflows/ci.yml)
+[![CI](https://github.com/Chogarn/PlantIdentifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Chogarn/PlantIdentifier/actions/workflows/ci.yml)
 ![Expo](https://img.shields.io/badge/Expo_SDK_57-000020?logo=expo&logoColor=white)
 ![React Native](https://img.shields.io/badge/React_Native-20232A?logo=react&logoColor=61DAFB)
 ![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)

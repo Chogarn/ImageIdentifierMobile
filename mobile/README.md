@@ -1,4 +1,4 @@
-# ImageIdentifier — Mobile
+# Plant Identifier — Mobile
 
 App en **Expo / React Native** para identificar plantas con la cámara. Es la parte principal del proyecto.
 

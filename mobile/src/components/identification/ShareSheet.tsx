@@ -134,7 +134,7 @@ export function ShareSheet({ item, onClose }: ShareSheetProps) {
                 />
                 <Text style={styles.footerText}>
                   {item.tipo === 'planta' ? 'Identificada' : 'Identificado'} con
-                  ImageIdentifier
+                  Plant Identifier
                 </Text>
               </View>
             </View>

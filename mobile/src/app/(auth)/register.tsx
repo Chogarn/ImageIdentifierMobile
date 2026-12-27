@@ -90,7 +90,7 @@ export default function RegisterScreen() {
       >
         <View style={styles.header}>
           <Text style={styles.logo}>🌿</Text>
-          <Text style={styles.title}>ImageIdentifier</Text>
+          <Text style={styles.title}>Plant Identifier</Text>
           <Text style={styles.subtitle}>Crea tu cuenta</Text>
         </View>
 

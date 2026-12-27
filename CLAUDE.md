@@ -1,6 +1,6 @@
-# ImageIdentifier — notes for AI coding agents
+# Plant Identifier — notes for AI coding agents
 
-Plant identifier app. It used to identify animals too; since 2026-12-27 it's plants only (user's decision: no free AI proved reliable enough for animals, and a wrong "is it dangerous" is risky). With `IDENTIFY_ANIMALS` unset, both AIs return animals as `desconocido`; animals already saved are kept. Two parts:
+Plant identifier app. Called ImageIdentifier until 2026-12-27; the local folder, the Postgres container (`image_identifier_db`) and the local database (`image_identifier_mobile`) keep the old name on purpose, because they hold the user's data. It used to identify animals too; since 2026-12-27 it's plants only (user's decision: no free AI proved reliable enough for animals, and a wrong "is it dangerous" is risky). With `IDENTIFY_ANIMALS` unset, both AIs return animals as `desconocido`; animals already saved are kept. Two parts:
 
 - `backend/` — NestJS + TypeORM + Postgres + JWT auth + AI (Pl@ntNet + Gemma, both locally and for the deployed version; Gemini kept as an alternative). Source of truth for the API.
 - `mobile/` — Expo + React Native. The app itself.
