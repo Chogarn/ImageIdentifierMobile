@@ -8,6 +8,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { AuthService } from './auth.service';
+import { AttemptLimitService } from './attempt-limit.service';
+import { RegisterDto } from './dto/register.dto';
 import { User } from '../users/entities/user.entity';
 import { IdentificationService } from '../identification/identification.service';
 
@@ -20,6 +22,11 @@ describe('AuthService', () => {
   };
   const jwtService = { signAsync: jest.fn() };
   const identificationService = { deleteUserAndData: jest.fn() };
+  const attemptLimit = {
+    take: jest.fn(),
+    release: jest.fn(),
+    clear: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -30,6 +37,7 @@ describe('AuthService', () => {
         { provide: getRepositoryToken(User), useValue: usersRepository },
         { provide: JwtService, useValue: jwtService },
         { provide: IdentificationService, useValue: identificationService },
+        { provide: AttemptLimitService, useValue: attemptLimit },
       ],
     }).compile();
 
@@ -61,7 +69,7 @@ describe('AuthService', () => {
         .mockResolvedValueOnce(user);
       jwtService.signAsync.mockResolvedValue('token');
 
-      const result = await service.login(datos);
+      const result = await service.login(datos, '1.2.3.4');
 
       expect(result.access_token).toBe('token');
       expect(result.user.email).toBe('ana@x.com');
@@ -74,7 +82,7 @@ describe('AuthService', () => {
         Promise.resolve(user),
       );
 
-      const saved = await service.register(datos);
+      const saved = await service.register(datos, '1.2.3.4');
 
       expect(saved.email).toBe('ana@x.com');
     });
@@ -84,10 +92,48 @@ describe('AuthService', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ id: 'u1', email: 'ANA@x.com' });
 
-      await expect(service.register(datos)).rejects.toBeInstanceOf(
+      await expect(service.register(datos, '1.2.3.4')).rejects.toBeInstanceOf(
         ConflictException,
       );
       expect(usersRepository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('límite de intentos', () => {
+    const login = { email: 'ana@x.com', password: 'clave' };
+
+    it('si el login falla, el intento queda contado', async () => {
+      usersRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.login(login, '1.2.3.4')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(attemptLimit.take).toHaveBeenCalledTimes(1);
+      expect(attemptLimit.release).not.toHaveBeenCalled();
+      expect(attemptLimit.clear).not.toHaveBeenCalled();
+    });
+
+    it('si entra bien, se descuenta el intento', async () => {
+      attemptLimit.take.mockResolvedValue(['a1', 'a2']);
+      usersRepository.findOne.mockResolvedValue({
+        id: 'u1',
+        password: await bcrypt.hash('clave', 4),
+      });
+
+      await service.login(login, '1.2.3.4');
+
+      expect(attemptLimit.release).toHaveBeenCalledWith(['a1', 'a2']);
+      expect(attemptLimit.clear).toHaveBeenCalledTimes(1);
+    });
+
+    it('con demasiados intentos ni mira la contraseña', async () => {
+      attemptLimit.take.mockRejectedValue(new Error('429'));
+
+      await expect(service.login(login, '1.2.3.4')).rejects.toThrow('429');
+      await expect(
+        service.register({ ...login } as RegisterDto, '1.2.3.4'),
+      ).rejects.toThrow('429');
+      expect(usersRepository.findOne).not.toHaveBeenCalled();
     });
   });
 

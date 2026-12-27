@@ -16,6 +16,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { IdentificationService } from '../identification/identification.service';
+import { AttemptLimitService, attemptLimits } from './attempt-limit.service';
 
 // datos del usuario que se le devuelven a la app (nunca incluye la contraseña).
 function toPublicUser(user: User) {
@@ -36,6 +37,7 @@ export class AuthService {
     private readonly usersRepository: Repository<User>,
     private readonly jwtService: JwtService,
     private readonly identificationService: IdentificationService,
+    private readonly attemptLimit: AttemptLimitService,
   ) {}
 
   // Juan@x.com y juan@x.com son la misma cuenta: los teclados ponen mayúscula solos.
@@ -53,7 +55,10 @@ export class AuthService {
     );
   }
 
-  async register(registerDto: RegisterDto) {
+  async register(registerDto: RegisterDto, ip: string) {
+    // cuentan todos, también los que salen bien: frena a quien crea cuentas en cadena.
+    await this.attemptLimit.take([attemptLimits.registerIp(ip)]);
+
     const { nombreUsuario, password } = registerDto;
     const email = registerDto.email.toLowerCase();
 
@@ -80,8 +85,14 @@ export class AuthService {
     return toPublicUser(savedUser);
   }
 
-  async login(loginDto: LoginDto) {
+  async login(loginDto: LoginDto, ip: string) {
     const { email, password } = loginDto;
+    const byEmail = attemptLimits.loginEmail(email);
+    // cuenta también los emails que no existen: así el bloqueo no delata qué cuentas hay.
+    const attempt = await this.attemptLimit.take([
+      byEmail,
+      attemptLimits.loginIp(ip),
+    ]);
 
     const user = await this.findByEmail(email);
 
@@ -94,6 +105,11 @@ export class AuthService {
     if (!passwordMatches) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
+
+    // de la IP se descuenta solo este intento: si se borraran todos, quien ataca podría
+    // volver a cero entrando cada tanto con una cuenta propia.
+    await this.attemptLimit.release(attempt);
+    await this.attemptLimit.clear(byEmail);
 
     return this.createSession(user);
   }
@@ -137,10 +153,11 @@ export class AuthService {
   async changePassword(userId: string, dto: ChangePasswordDto) {
     const user = await this.findById(userId);
 
-    // 403 y no 401: con un 401 la app entiende que venció la sesión y la cierra.
-    if (!(await bcrypt.compare(dto.actual, user.password))) {
-      throw new ForbiddenException('La contraseña actual no es correcta');
-    }
+    await this.checkCurrentPassword(
+      user,
+      dto.actual,
+      'La contraseña actual no es correcta',
+    );
 
     user.password = await bcrypt.hash(dto.nueva, 10);
     user.tokenVersion += 1;
@@ -151,11 +168,29 @@ export class AuthService {
   async deleteAccount(userId: string, dto: DeleteAccountDto): Promise<void> {
     const user = await this.findById(userId);
 
-    if (!(await bcrypt.compare(dto.password, user.password))) {
-      throw new ForbiddenException('La contraseña no es correcta');
-    }
+    await this.checkCurrentPassword(
+      user,
+      dto.password,
+      'La contraseña no es correcta',
+    );
 
     await this.identificationService.deleteUserAndData(user.id);
+  }
+
+  private async checkCurrentPassword(
+    user: User,
+    password: string,
+    errorMessage: string,
+  ): Promise<void> {
+    const limit = attemptLimits.currentPassword(user.id);
+    await this.attemptLimit.take([limit]);
+
+    // 403 y no 401: con un 401 la app entiende que venció la sesión y la cierra.
+    if (!(await bcrypt.compare(password, user.password))) {
+      throw new ForbiddenException(errorMessage);
+    }
+
+    await this.attemptLimit.clear(limit);
   }
 
   private async findById(userId: string): Promise<User> {

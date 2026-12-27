@@ -2,14 +2,18 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { AttemptLimitService } from './attempt-limit.service';
+import { AuthAttempt } from './entities/auth-attempt.entity';
 import { IdentificationModule } from '../identification/identification.module';
 import { UsersModule } from '../users/users.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
   imports: [
+    TypeOrmModule.forFeature([AuthAttempt]),
     UsersModule,
     IdentificationModule,
     PassportModule,
@@ -24,6 +28,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, AttemptLimitService, JwtStrategy],
 })
 export class AuthModule {}
