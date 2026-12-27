@@ -76,9 +76,9 @@ npm run migration:run
 
 Antes de aplicarla hay que leer el archivo generado: si cambia el nombre o el tipo de una columna, TypeORM suele borrarla y crearla de nuevo, con pérdida de datos. `npm run start:dev` aplica las pendientes antes de arrancar; `npm run start` y `npm run start:prod`, no.
 
-## Preparado para Vercel y Neon
+## Publicado en Vercel y Neon
 
-Todavía no está publicado. `vercel.json` fija la región (Frankfurt) y el paso de compilación, que en producción también aplica las migraciones pendientes; si una falla, esa versión no se publica.
+Está en https://plant-identifier-two-gules.vercel.app y cada push a `main` lo vuelve a publicar. `vercel.json` fija la región (Frankfurt) y el paso de compilación, que en producción también aplica las migraciones pendientes; si una falla, esa versión no se publica.
 
 Con `DATABASE_URL` (la dirección con pool que da Neon) el backend ignora los `DB_*` y se conecta con SSL. Las migraciones usan la misma dirección sin `-pooler`.
 
