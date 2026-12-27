@@ -9,7 +9,7 @@ import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { IdentificationModule } from './identification/identification.module';
 import { GardenModule } from './garden/garden.module';
-import { useUtcDates, UTC_SESSION } from './database/utc-dates';
+import { databaseOptions } from './database/database-options';
 
 @Module({
   imports: [
@@ -26,20 +26,8 @@ import { useUtcDates, UTC_SESSION } from './database/utc-dates';
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        useUtcDates();
-        return {
-          type: 'postgres',
-          host: configService.get('DB_HOST'),
-          port: configService.get<number>('DB_PORT'),
-          username: configService.get('DB_USERNAME'),
-          password: configService.get('DB_PASSWORD'),
-          database: configService.get('DB_NAME'),
-          entities: [__dirname + '/**/*.entity{.ts,.js}'],
-          synchronize: true,
-          extra: UTC_SESSION,
-        };
-      },
+      useFactory: (configService: ConfigService) =>
+        databaseOptions((name) => configService.get<string>(name)),
     }),
     UsersModule,
     AuthModule,

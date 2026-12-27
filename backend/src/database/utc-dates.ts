@@ -12,8 +12,8 @@ const { defaults, types } = pg as unknown as {
 // Las columnas createdAt y deletedAt son `timestamp` sin zona horaria: Postgres las llena
 // en UTC, pero `pg` las lee y escribe como hora local de la PC, y las fechas quedan corridas.
 // Esto hace que `pg` las trate como UTC en los dos sentidos. Se arregla acá y no pasando las
-// columnas a `timestamptz` porque, con `synchronize: true`, TypeORM las borraría y las
-// volvería a crear, perdiendo todas las fechas. Las `timestamptz` no cambian.
+// columnas a `timestamptz` porque la migración que genera TypeORM para eso las borra y las
+// vuelve a crear, perdiendo todas las fechas. Las `timestamptz` no cambian.
 export function useUtcDates(): void {
   types.setTypeParser(
     types.builtins.TIMESTAMP,

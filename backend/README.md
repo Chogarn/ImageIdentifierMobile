@@ -57,8 +57,19 @@ La app es solo de plantas: un animal sale como no reconocido. `IDENTIFY_ANIMALS=
 cp .env.example .env        # y completar JWT_SECRET, DB_PASSWORD y las claves de la IA
 docker-compose up -d        # Postgres en el puerto 5433
 npm install
-npm run start:dev           # http://localhost:3002
+npm run start:dev           # crea o actualiza las tablas y arranca en http://localhost:3002
 ```
+
+## Cambiar las tablas
+
+Las tablas solo cambian con migraciones (`src/database/migrations/`). Después de editar una entidad:
+
+```bash
+npm run migration:generate -- src/database/migrations/NombreDelCambio
+npm run migration:run
+```
+
+Antes de aplicarla hay que leer el archivo generado: si cambia el nombre o el tipo de una columna, TypeORM suele borrarla y crearla de nuevo, con pérdida de datos. `npm run start:dev` aplica las pendientes antes de arrancar; `npm run start` y `npm run start:prod`, no.
 
 ## Scripts
 
