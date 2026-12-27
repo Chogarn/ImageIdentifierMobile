@@ -10,6 +10,7 @@ import { Button } from '../components/ui/Button';
 import { IdentificationResult } from '../components/identification/IdentificationResult';
 import { CameraCapture } from '../components/camera/CameraCapture';
 import { pickPhoto, uploadPhoto, type PhotoSource } from '../services/photos';
+import { isUnsure } from '../services/names';
 import { getCurrentCoords } from '../services/location';
 import { COLORS } from '../config/constants';
 import type { Identification } from '../types';
@@ -104,7 +105,7 @@ export default function CameraScreen() {
     return (
       <AuthGuard>
         <CameraCapture
-          hint="Encuadrá la planta o el animal"
+          hint="Encuadrá la planta"
           onPhoto={(uri) => {
             setImageUri(uri);
             setCapturing(false);
@@ -125,7 +126,11 @@ export default function CameraScreen() {
           localImageUri={imageUri}
           onItemChange={setResult}
         >
-          <Button onPress={startCapture}>Identificar otra</Button>
+          <Button onPress={startCapture}>
+            {result.tipo === 'desconocido' || isUnsure(result)
+              ? 'Probar con otra foto'
+              : 'Identificar otra'}
+          </Button>
           <Button mode="text" onPress={() => router.back()}>
             Listo
           </Button>
@@ -151,8 +156,8 @@ export default function CameraScreen() {
                 </View>
                 <Text style={styles.introTitle}>¿Qué encontraste?</Text>
                 <Text style={styles.introText}>
-                  Sacá una foto de cerca y con buena luz de una planta o un
-                  animal.
+                  Sacá una foto de cerca y con buena luz de la hoja o la
+                  flor de una planta.
                 </Text>
               </View>
               <View style={styles.sources}>
@@ -181,6 +186,8 @@ export default function CameraScreen() {
                 <View style={styles.analyzing}>
                   <ActivityIndicator color={COLORS.white} />
                   <Text style={styles.analyzingText}>Analizando la foto…</Text>
+                  <Text style={styles.analyzingHint}>
+                    Puede tardar unos segundos</Text>
                 </View>
               )}
             </View>
@@ -308,6 +315,10 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: 15,
     fontWeight: '600',
+  },
+  analyzingHint: {
+    color: COLORS.white,
+    fontSize: 13,
   },
   actions: {
     gap: 8,

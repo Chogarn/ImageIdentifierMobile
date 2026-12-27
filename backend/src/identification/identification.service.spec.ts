@@ -1,5 +1,4 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { IdentificationService } from './identification.service';
@@ -9,12 +8,14 @@ import { Correction } from './entities/correction.entity';
 import { DeletedAccountUsage } from './entities/deleted-account-usage.entity';
 import { Photo } from './entities/photo.entity';
 import { User } from '../users/entities/user.entity';
+import { SpeciesAi } from './ai/species-ai';
 import { sanitizeAlternativas } from './identification-detalles';
 
 describe('IdentificationService', () => {
   let service: IdentificationService;
   const repository = {
     softDelete: jest.fn(),
+    create: jest.fn(),
     save: jest.fn(),
     findOne: jest.fn(),
     count: jest.fn(),
@@ -33,16 +34,23 @@ describe('IdentificationService', () => {
   };
   const deletedAccountUsageRepository = { count: jest.fn() };
   const photoRepository = { findOne: jest.fn() };
-  const config = { get: jest.fn() };
+  const ai = {
+    dailyLimit: 800,
+    rpmLimit: 8,
+    identify: jest.fn(),
+    diagnose: jest.fn(),
+    describe: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    ai.dailyLimit = 800;
     deletedAccountUsageRepository.count.mockResolvedValue(0);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         IdentificationService,
-        { provide: ConfigService, useValue: config },
+        { provide: SpeciesAi, useValue: ai },
         { provide: getRepositoryToken(Identification), useValue: repository },
         {
           provide: getRepositoryToken(Diagnosis),
@@ -68,7 +76,7 @@ describe('IdentificationService', () => {
   });
 
   describe('deleteUserAndData', () => {
-    it('guarda el uso de Gemini antes de borrar, y solo lo de ese usuario', async () => {
+    it('guarda el uso de la IA antes de borrar, y solo lo de ese usuario', async () => {
       const steps: string[] = [];
       const manager = {
         findOne: jest.fn(),
@@ -91,6 +99,57 @@ describe('IdentificationService', () => {
         userId: 'user-1',
       });
       expect(manager.delete).toHaveBeenCalledWith(User, { id: 'user-1' });
+    });
+  });
+
+  describe('identify', () => {
+    const image = Buffer.from('foto');
+
+    beforeEach(() => {
+      repository.count.mockResolvedValue(0);
+      diagnosisRepository.count.mockResolvedValue(0);
+      correctionRepository.count.mockResolvedValue(0);
+      repository.create.mockImplementation((item: unknown) => item);
+      repository.manager.transaction.mockImplementation(
+        (run: (m: unknown) => Promise<unknown>) =>
+          run({
+            insert: jest.fn(),
+            save: (item: unknown) => Promise.resolve(item),
+          }),
+      );
+    });
+
+    it('guarda probabilidad null cuando la IA no la sabe, no 0', async () => {
+      ai.identify.mockResolvedValue({
+        tipo: 'animal',
+        nombreComun: 'Hornero',
+        nombreCientifico: 'Furnarius rufus',
+        probabilidad: null,
+        alternativas: [],
+      });
+
+      await expect(
+        service.identify(image, 'image/jpeg', 'user-1'),
+      ).resolves.toMatchObject({
+        nombreComun: 'Hornero',
+        probabilidad: null,
+        userId: 'user-1',
+      });
+    });
+
+    it('respeta el tope por minuto de la IA', async () => {
+      ai.identify.mockResolvedValue({
+        tipo: 'desconocido',
+        nombreCientifico: 'No determinado',
+      });
+      for (let i = 0; i < ai.rpmLimit; i++) {
+        await service.identify(image, 'image/jpeg', 'user-1');
+      }
+
+      await expect(
+        service.identify(image, 'image/jpeg', 'user-1'),
+      ).rejects.toThrow('Esperá un minuto');
+      expect(ai.identify).toHaveBeenCalledTimes(ai.rpmLimit);
     });
   });
 
@@ -216,24 +275,23 @@ describe('IdentificationService', () => {
       await expect(
         service.diagnose('id-1', image, 'image/jpeg', 'user-1'),
       ).rejects.toBeInstanceOf(BadRequestException);
-      // no llegó a contar el cupo ni a llamar a Gemini.
+      // no llegó a contar el cupo ni a llamar a la IA.
       expect(diagnosisRepository.count).not.toHaveBeenCalled();
     });
 
     it('el tope diario suma identificaciones, diagnósticos y correcciones', async () => {
       repository.findOne.mockResolvedValue({ id: 'id-1', tipo: 'planta' });
-      config.get.mockImplementation((key: string) =>
-        key === 'GEMINI_DAILY_LIMIT' ? '10' : undefined,
-      );
+      ai.dailyLimit = 10;
       repository.count.mockResolvedValue(5);
       diagnosisRepository.count.mockResolvedValue(3);
       correctionRepository.count.mockResolvedValue(1);
       deletedAccountUsageRepository.count.mockResolvedValue(1);
 
-      // 5 + 3 + 2 = 10 llega al tope: corta antes de llamar a Gemini.
+      // 5 + 3 + 2 = 10 llega al tope: corta antes de llamar a la IA.
       await expect(
         service.diagnose('id-1', image, 'image/jpeg', 'user-1'),
       ).rejects.toThrow('límite diario');
+      expect(ai.diagnose).not.toHaveBeenCalled();
     });
   });
 
@@ -250,7 +308,7 @@ describe('IdentificationService', () => {
       corregida: false,
     };
 
-    it('si la alternativa ya tiene ficha, la intercambia sin llamar a Gemini', async () => {
+    it('si la alternativa ya tiene ficha, la intercambia sin llamar a la IA', async () => {
       repository.findOne.mockResolvedValue({
         ...base,
         alternativas: [
@@ -300,9 +358,7 @@ describe('IdentificationService', () => {
           },
         ],
       });
-      config.get.mockImplementation((key: string) =>
-        key === 'GEMINI_DAILY_LIMIT' ? '1' : undefined,
-      );
+      ai.dailyLimit = 1;
       repository.count.mockResolvedValue(1);
       diagnosisRepository.count.mockResolvedValue(0);
       correctionRepository.count.mockResolvedValue(0);
@@ -365,7 +421,7 @@ describe('IdentificationService', () => {
       ]);
     });
 
-    it('devuelve [] si Gemini no mandó una lista', () => {
+    it('devuelve [] si la IA no mandó una lista', () => {
       expect(sanitizeAlternativas(undefined, 'x')).toEqual([]);
     });
   });

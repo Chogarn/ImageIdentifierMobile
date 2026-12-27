@@ -106,7 +106,7 @@ describe('IdentifyDto', () => {
 describe('detectImageType', () => {
   const withPadding = (head: Buffer) => Buffer.concat([head, Buffer.alloc(16)]);
 
-  it('reconoce los formatos que acepta Gemini', () => {
+  it('reconoce los formatos que acepta la IA', () => {
     expect(detectImageType(JPEG_BYTES)).toBe('image/jpeg');
     expect(
       detectImageType(

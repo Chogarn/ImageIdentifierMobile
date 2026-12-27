@@ -29,7 +29,7 @@ export class UpdateGardenPlantDto {
 }
 
 // agregar una planta: qué identificación, y opcionalmente los mismos datos de arriba.
-// Lo que no venga se completa con la sugerencia de Gemini (o 7 días), hoy y 9:00.
+// Lo que no venga se completa con la sugerencia de la IA (o 7 días), hoy y 9:00.
 export class CreateGardenPlantDto extends UpdateGardenPlantDto {
   @IsUUID()
   identificationId!: string;

@@ -60,7 +60,7 @@ describe('GardenService', () => {
   });
 
   describe('suggestedIntervalDays', () => {
-    it('usa la sugerencia de Gemini, acotada entre 1 y 60', () => {
+    it('usa la sugerencia de la IA, acotada entre 1 y 60', () => {
       expect(suggestedIntervalDays(planta(5))).toBe(5);
       expect(suggestedIntervalDays(planta(0))).toBe(1);
       expect(suggestedIntervalDays(planta(200))).toBe(60);
@@ -72,7 +72,7 @@ describe('GardenService', () => {
   });
 
   describe('add', () => {
-    it('agrega una planta propia con la sugerencia de Gemini', async () => {
+    it('agrega una planta propia con la sugerencia de la IA', async () => {
       identificationRepository.findOne.mockResolvedValue(planta(4));
       gardenRepository.findOne.mockResolvedValue(null);
 

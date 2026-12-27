@@ -29,7 +29,7 @@ export interface DetallesPlanta {
     luz: string;
     temperatura: string;
     consejo: string;
-    // cada cuántos días regarla, según Gemini. Falta en las identificaciones viejas.
+    // cada cuántos días regarla, según la IA. Falta en las identificaciones viejas.
     diasRiego?: number;
   };
   salud: {
@@ -76,6 +76,8 @@ export interface Identification {
   probabilidad?: number | null;
   // otras especies con las que se podría confundir ("¿No es esta?").
   alternativas?: Alternativa[] | null;
+  // 'plantnet' si la especie la reconoció Pl@ntNet: hay que mencionarlo en la ficha.
+  fuente?: 'plantnet' | null;
   // true si el usuario eligió otra especie de las alternativas.
   corregida?: boolean;
   // lo que escribió el usuario. Sin apodo se muestra la especie (ver displayName).

@@ -19,7 +19,7 @@ interface NotesSheetProps {
   onSaved: (item: Identification) => void;
 }
 
-// apodo y notas de una planta o un animal. Dejar un campo vacío lo borra.
+// apodo y notas de una planta. Dejar un campo vacío lo borra.
 export function NotesSheet({ item, onClose, onSaved }: NotesSheetProps) {
   const [apodo, setApodo] = useState(item.apodo ?? '');
   const [notas, setNotas] = useState(item.notas ?? '');

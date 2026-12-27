@@ -1,5 +1,5 @@
 // información extra de una identificación, según el tipo. Sale de la MISMA llamada a
-// Gemini que identifica la foto (no gasta cupo extra del free tier).
+// la IA que identifica la foto (no gasta cupo extra del free tier).
 
 export interface DetallesPlanta {
   // región de la que es nativa y en qué ambiente crece.
@@ -40,7 +40,7 @@ export interface IdentificationDetalles {
   animal?: DetallesAnimal;
 }
 
-// esquema que se le pasa a Gemini para que devuelva estos datos con este formato exacto.
+// esquema que se le pasa a la IA para que devuelva estos datos con este formato exacto.
 const texto = { type: 'string' };
 
 export const DETALLES_PLANTA_SCHEMA = {
@@ -103,9 +103,9 @@ export const DETALLES_ANIMAL_SCHEMA = {
   required: ['habitat', 'alimentacion', 'peligrosidad'],
 };
 
-// otra especie con la que Gemini cree que se podría confundir la foto.
+// otra especie con la que la IA cree que se podría confundir la foto.
 // familia, descripcion y detalles quedan vacíos hasta que alguien la elige: ahí se
-// piden a Gemini (o vienen de la especie que era la principal antes de corregirla).
+// piden a la IA (o vienen de la especie que era la principal antes de corregirla).
 export interface Alternativa {
   nombreComun: string;
   nombreCientifico: string;
@@ -135,7 +135,7 @@ export const ALTERNATIVAS_SCHEMA = {
 // máximo de alternativas que se guardan por identificación.
 export const MAX_ALTERNATIVAS = 2;
 
-// limpia lo que manda Gemini: probabilidad entera entre 0 y 100, sin repetir la
+// limpia lo que manda la IA: probabilidad entera entre 0 y 100, sin repetir la
 // principal, ordenadas de más a menos probable y como mucho MAX_ALTERNATIVAS.
 export function sanitizeAlternativas(
   alternativas: unknown,

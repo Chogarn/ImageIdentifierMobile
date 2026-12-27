@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Text } from 'react-native-paper';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -13,10 +20,17 @@ import { ShareSheet } from './ShareSheet';
 import { GardenCard } from '../garden/GardenCard';
 import { LocationCard } from '../map/LocationCard';
 import { formatDate } from '../../hooks/useIdentifications';
-import { displayName } from '../../services/names';
+import { displayName, isUnsure } from '../../services/names';
 import { apiClient } from '../../services/api';
-import { COLORS, FAVORITE_COLOR, TIPO_STYLE } from '../../config/constants';
+import {
+  COLORS,
+  FAVORITE_COLOR,
+  TIPO_STYLE,
+  UNSURE_STYLE,
+} from '../../config/constants';
 import type { Identification } from '../../types';
+
+const PLANTNET_URL = 'https://my.plantnet.org/';
 
 const CONFIANZA_LABEL = {
   alto: 'Confianza alta',
@@ -34,10 +48,10 @@ interface IdentificationResultProps {
   onItemChange?: (item: Identification) => void;
 }
 
-// texto de la etiqueta de confianza: "Elegida por vos", el % o (en las viejas) alto/medio/bajo.
+// texto de la etiqueta de confianza: "Elegida por vos", o alta/media/baja.
+// El % no se muestra: Pl@ntNet da números bajos aunque acierte.
 function confidenceLabel(item: Identification): string {
   if (item.corregida) return 'Elegida por vos';
-  if (item.probabilidad != null) return `${item.probabilidad}% seguro`;
   return CONFIANZA_LABEL[item.nivelConfianza] ?? item.nivelConfianza;
 }
 
@@ -54,6 +68,8 @@ export function IdentificationResult({
   const [sharing, setSharing] = useState(false);
   const tipo = TIPO_STYLE[item.tipo] ?? TIPO_STYLE.desconocido;
   const isUnknown = item.tipo === 'desconocido';
+  const unsure = isUnsure(item);
+  const confidenceColor = unsure ? UNSURE_STYLE.text : COLORS.primaryDark;
   // lo que el usuario acaba de tocar, mientras se guarda: el corazón cambia al instante y,
   // si falla, vuelve a lo que está guardado.
   const [pendingFavorite, setPendingFavorite] = useState<boolean | null>(null);
@@ -162,13 +178,25 @@ export function IdentificationResult({
               </Text>
             </View>
             {!isUnknown && (
-              <View style={[styles.pill, styles.confidencePill]}>
+              <View
+                style={[
+                  styles.pill,
+                  styles.confidencePill,
+                  unsure && { backgroundColor: UNSURE_STYLE.background },
+                ]}
+              >
                 <MaterialCommunityIcons
-                  name={item.corregida ? 'account-check-outline' : 'check-decagram-outline'}
+                  name={
+                    item.corregida
+                      ? 'account-check-outline'
+                      : item.nivelConfianza === 'alto'
+                        ? 'check-decagram-outline'
+                        : 'help-circle-outline'
+                  }
                   size={14}
-                  color={COLORS.primaryDark}
+                  color={confidenceColor}
                 />
-                <Text style={[styles.pillText, { color: COLORS.primaryDark }]}>
+                <Text style={[styles.pillText, { color: confidenceColor }]}>
                   {confidenceLabel(item)}
                 </Text>
               </View>
@@ -177,16 +205,17 @@ export function IdentificationResult({
 
           {isUnknown ? (
             <>
-              <Text style={styles.nombre}>No pudimos reconocerla</Text>
+              <Text style={styles.nombre}>No encontramos una planta</Text>
               <Text style={styles.descripcion}>
-                No encontramos una planta ni un animal en esta imagen. Probá con
-                una foto más cercana y con buena luz.
+                Por ahora la app reconoce solo plantas. Probá con una foto más
+                cercana de la hoja o la flor, con buena luz.
               </Text>
             </>
           ) : (
             <>
               <View style={styles.nameRow}>
                 <Text style={[styles.nombre, styles.name]}>
+                  {unsure && !item.apodo && 'Podría ser '}
                   {displayName(item)}
                 </Text>
                 {onItemChange && (
@@ -254,6 +283,27 @@ export function IdentificationResult({
               <Text style={styles.descripcion}>{item.descripcion}</Text>
 
               <IdentificationDetails item={item} />
+
+              <Text style={styles.credit}>
+                {item.fuente === 'plantnet' && (
+                  <>
+                    {item.corregida
+                      ? 'Especies sugeridas por '
+                      : 'Especie identificada con '}
+                    <Text
+                      accessibilityRole="link"
+                      style={styles.creditLink}
+                      onPress={() =>
+                        Linking.openURL(PLANTNET_URL).catch(() => {})
+                      }
+                    >
+                      Pl@ntNet
+                    </Text>
+                    {'. '}
+                  </>
+                )}
+                Ficha escrita con IA: puede tener errores.
+              </Text>
             </>
           )}
 
@@ -413,6 +463,21 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     color: COLORS.textPrimary,
     marginTop: 16,
+  },
+  credit: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: COLORS.textSecondary,
+    marginTop: 20,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  creditLink: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.primary,
+    textDecorationLine: 'underline',
   },
   actions: {
     marginTop: 24,

@@ -43,8 +43,6 @@ import type { Identification } from '../../types';
 type Filter =
   | 'todas'
   | 'favoritas'
-  | 'planta'
-  | 'animal'
   | 'jardin'
   | 'toxicas';
 type ViewMode = 'lista' | 'mapa';
@@ -61,8 +59,6 @@ const VIEWS: {
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'todas', label: 'Todas' },
   { value: 'favoritas', label: 'Favoritas' },
-  { value: 'planta', label: 'Plantas' },
-  { value: 'animal', label: 'Animales' },
   { value: 'jardin', label: 'Mi jardín' },
   { value: 'toxicas', label: 'Tóxicas' },
 ];
@@ -80,9 +76,7 @@ const GAP = 12;
 const EMPTY_TEXT: Record<Filter, string> = {
   todas: 'Tocá el botón de la cámara para hacer tu primera identificación.',
   favoritas:
-    'Abrí una planta o un animal y tocá el corazón para tenerlo siempre a mano.',
-  planta: 'Todavía no identificaste ninguna planta.',
-  animal: 'Todavía no identificaste ningún animal.',
+    'Abrí una planta y tocá el corazón para tenerlo siempre a mano.',
   jardin:
     'Abrí una planta de tu colección y tocá "Agregar a mi jardín" para que te avisemos cuándo regarla.',
   toxicas: 'Ninguna de tus plantas figura como tóxica.',
@@ -102,7 +96,7 @@ export default function CollectionScreen() {
   // ancho fijo: así la última tarjeta (si quedan impares) no se estira.
   const { width } = useWindowDimensions();
   const cardWidth = (width - PADDING * 2 - GAP) / 2;
-  // el filtro vive en la URL (?tipo=planta): así el inicio puede abrir la colección ya
+  // el filtro vive en la URL (?tipo=jardin): así el inicio puede abrir la colección ya
   // filtrada, aunque la pestaña esté abierta con otro filtro.
   const { tipo } = useLocalSearchParams<{ tipo?: string }>();
   const filter: Filter = isFilter(tipo) ? tipo : 'todas';
@@ -130,11 +124,10 @@ export default function CollectionScreen() {
   };
 
   const inFilter = items.filter((item) => {
-    if (filter === 'todas') return true;
     if (filter === 'favoritas') return !!item.favorita;
     if (filter === 'jardin') return !!garden.byIdentification(item.id);
     if (filter === 'toxicas') return isToxic(item);
-    return item.tipo === filter;
+    return true;
   });
   const found = searchItems(inFilter, query);
   const visible =

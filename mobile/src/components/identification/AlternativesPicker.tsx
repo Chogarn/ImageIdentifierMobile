@@ -10,6 +10,7 @@ import {
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { apiClient } from '../../services/api';
+import { isUnsure } from '../../services/names';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
 import type { Identification } from '../../types';
 
@@ -20,9 +21,11 @@ interface AlternativesPickerProps {
 }
 
 // botón "¿No es esta?" que despliega las otras especies posibles. Tocar una la vuelve la
-// principal (el backend trae su ficha; si ya la tenía, no gasta una llamada a Gemini).
+// principal (el backend trae su ficha; si ya la tenía, no gasta una llamada a la IA).
 export function AlternativesPicker({ item, onChange }: AlternativesPickerProps) {
-  const [open, setOpen] = useState(false);
+  // con dudas arranca abierto: elegir entre las opciones es lo primero que hay que hacer.
+  const unsure = isUnsure(item);
+  const [open, setOpen] = useState(unsure);
   const [choosing, setChoosing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const alternativas = item.alternativas ?? [];
@@ -82,7 +85,9 @@ export function AlternativesPicker({ item, onChange }: AlternativesPickerProps) 
           color={COLORS.primary}
         />
         <View style={styles.headerText}>
-          <Text style={styles.title}>¿No es esta?</Text>
+          <Text style={styles.title}>
+            {unsure ? '¿Es alguna de estas?' : '¿No es esta?'}
+          </Text>
           <Text style={styles.subtitle}>
             {alternativas.length === 1
               ? '1 opción parecida'
@@ -102,7 +107,7 @@ export function AlternativesPicker({ item, onChange }: AlternativesPickerProps) 
             <Pressable
               key={alt.nombreCientifico}
               accessibilityRole="button"
-              accessibilityLabel={`Elegir ${alt.nombreComun}, ${alt.probabilidad}%`}
+              accessibilityLabel={`Elegir ${alt.nombreComun}`}
               disabled={choosing !== null}
               onPress={() => confirmChoose(index)}
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
@@ -115,10 +120,7 @@ export function AlternativesPicker({ item, onChange }: AlternativesPickerProps) 
                 />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowName}>
-                  {alt.nombreComun}
-                  <Text style={styles.rowPct}> · {alt.probabilidad}%</Text>
-                </Text>
+                <Text style={styles.rowName}>{alt.nombreComun}</Text>
                 <Text style={styles.rowSci}>{alt.nombreCientifico}</Text>
                 {!!alt.diferencia && (
                   <Text style={styles.rowDiff}>{alt.diferencia}</Text>
@@ -202,10 +204,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.textPrimary,
-  },
-  rowPct: {
-    fontWeight: '400',
-    color: COLORS.textSecondary,
   },
   rowSci: {
     fontSize: 13,

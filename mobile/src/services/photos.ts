@@ -3,7 +3,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
 import { apiClient } from './api';
 
-// ancho máximo de las fotos que se suben: menos peso, respuestas más rápidas de Gemini.
+// ancho máximo de las fotos que se suben: menos peso, respuestas más rápidas de la IA.
 const MAX_WIDTH = 1024;
 
 export type PhotoSource = 'camera' | 'library';

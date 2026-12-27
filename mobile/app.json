@@ -37,8 +37,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "ImageIdentifier necesita acceder a la cámara para identificar plantas y animales.",
-          "photosPermission": "ImageIdentifier necesita acceder a tus fotos para identificar plantas y animales."
+          "cameraPermission": "ImageIdentifier necesita acceder a la cámara para identificar plantas.",
+          "photosPermission": "ImageIdentifier necesita acceder a tus fotos para identificar plantas."
         }
       ],
       "expo-image",

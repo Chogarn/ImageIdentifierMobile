@@ -38,7 +38,7 @@ export class Identification {
   @Column()
   nivelConfianza!: string;
 
-  // 0 a 100: qué tan seguro está Gemini de la especie principal.
+  // 0 a 100: qué tan seguro está la IA de la especie principal.
   // null en las identificaciones de antes de que existiera este dato.
   @Column({ type: 'int', nullable: true })
   probabilidad!: number | null;
@@ -46,6 +46,10 @@ export class Identification {
   // otras especies con las que se podría confundir (ver Alternativa).
   @Column({ type: 'jsonb', nullable: true })
   alternativas!: Alternativa[] | null;
+
+  // 'plantnet' si la especie la reconoció Pl@ntNet (la app lo menciona). null = otra IA.
+  @Column({ type: 'varchar', nullable: true })
+  fuente!: string | null;
 
   // true si el usuario eligió otra especie de las alternativas.
   @Column({ default: false })
@@ -92,7 +96,7 @@ export class Identification {
   createdAt!: Date;
 
   // borrado lógico: la fila queda en la base pero oculta del historial.
-  // así el tope diario anti-costo de Gemini sigue contando lo ya consumido.
+  // así el tope diario anti-costo de la IA sigue contando lo ya consumido.
   @DeleteDateColumn()
   deletedAt?: Date;
 }

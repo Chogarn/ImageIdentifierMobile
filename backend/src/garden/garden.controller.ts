@@ -21,7 +21,7 @@ import {
 } from './dto/garden-plant.dto';
 
 // "Mi jardín": plantas que el usuario tiene en casa y cuándo regarlas.
-// Nada de esto llama a Gemini; alcanza con el límite global del throttler.
+// Nada de esto llama a la IA; alcanza con el límite global del throttler.
 @UseGuards(JwtAuthGuard)
 @Controller('garden')
 export class GardenController {

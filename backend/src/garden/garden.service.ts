@@ -18,7 +18,7 @@ import {
 
 const DEFAULT_INTERVAL_DAYS = 7;
 
-// la sugerencia de Gemini, acotada a algo razonable. null si no hay (identificaciones viejas).
+// la sugerencia de la IA, acotada a algo razonable. null si no hay (identificaciones viejas).
 export function suggestedIntervalDays(item: Identification): number | null {
   const dias = item.detalles?.planta?.cuidados?.diasRiego;
   if (typeof dias !== 'number' || !Number.isFinite(dias)) return null;

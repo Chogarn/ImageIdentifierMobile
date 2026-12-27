@@ -12,7 +12,7 @@ import { Identification } from '../../identification/entities/identification.ent
 import { Watering } from './watering.entity';
 
 // una planta que el usuario tiene en casa ("Mi jardín"), con su frecuencia de riego.
-// Cuelga de una identificación ya hecha: no llama a Gemini ni cuenta para el tope diario.
+// Cuelga de una identificación ya hecha: no llama a la IA ni cuenta para el tope diario.
 // Los avisos los programa el celular (notificaciones locales) a partir de estos datos.
 @Entity('garden_plants')
 @Unique(['identificationId'])

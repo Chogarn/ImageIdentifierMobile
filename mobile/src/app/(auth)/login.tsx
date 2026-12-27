@@ -47,7 +47,7 @@ export default function LoginScreen() {
         <View style={styles.header}>
           <Text style={styles.logo}>🌿</Text>
           <Text style={styles.title}>ImageIdentifier</Text>
-          <Text style={styles.subtitle}>Identifica flora y fauna</Text>
+          <Text style={styles.subtitle}>Identificá plantas con una foto</Text>
         </View>
 
         <View style={styles.form}>

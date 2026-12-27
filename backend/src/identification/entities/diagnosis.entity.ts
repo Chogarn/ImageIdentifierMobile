@@ -9,7 +9,7 @@ import {
 import { Identification } from './identification.entity';
 
 // diagnóstico de salud de una planta ya identificada, a partir de una foto de cerca.
-// Cada fila es una llamada a Gemini: el tope diario cuenta estas filas junto con las
+// Cada fila es una llamada a la IA: el tope diario cuenta estas filas junto con las
 // identificaciones. Por eso no hay endpoint para borrarlas (borrar no devuelve cupo).
 @Entity('diagnoses')
 export class Diagnosis {

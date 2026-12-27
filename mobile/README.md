@@ -1,6 +1,6 @@
 # ImageIdentifier — Mobile
 
-App en **Expo / React Native** para identificar plantas y animales con la cámara. Es la parte principal del proyecto.
+App en **Expo / React Native** para identificar plantas con la cámara. Es la parte principal del proyecto.
 
 ## Stack
 
@@ -24,7 +24,7 @@ src/app/
 
 ## Cosas interesantes del código
 
-- **`services/photos.ts`**: achica la foto a 1024 px de ancho antes de subirla, para que sea más rápido y gaste menos cuota de Gemini. La sube con la clase `File` de `expo-file-system`, porque en el SDK 57 el `fetch` de Expo ya no acepta el clásico objeto `{ uri, name, type }` en un `FormData`.
+- **`services/photos.ts`**: achica la foto a 1024 px de ancho antes de subirla, para que sea más rápido y la IA responda antes. La sube con la clase `File` de `expo-file-system`, porque en el SDK 57 el `fetch` de Expo ya no acepta el clásico objeto `{ uri, name, type }` en un `FormData`.
 - **`contexts/AuthContext.tsx`**: guarda el JWT en `SecureStore`, que es almacenamiento cifrado del dispositivo. Si el servidor no responde (`ApiError.status === 0`), **no** cierra la sesión: muestra una pantalla para reintentar. Solo un 401 real borra el token.
 - **`components/identification/IdentificationImage.tsx`**: las fotos están detrás de la autenticación, así que se piden con el header `Authorization`.
 - **`components/map/LeafletMap.tsx`**: el mapa es Leaflet con mosaicos de OpenStreetMap dentro de una vista web, porque Google Maps (`react-native-maps`) no anda en Expo Go sin una clave propia. La app le pasa los pines con `injectJavaScript` y la página avisa los toques con `postMessage`.

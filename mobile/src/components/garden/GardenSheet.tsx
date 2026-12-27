@@ -34,7 +34,7 @@ interface GardenSheetProps {
   // 'add' muestra "¿cuándo la regaste?"; 'edit' solo frecuencia y hora.
   mode: 'add' | 'edit';
   initial: GardenSheetValues;
-  // true si los días iniciales vienen de la sugerencia de Gemini.
+  // true si los días iniciales vienen de la sugerencia de la IA.
   suggested?: boolean;
   onClose: () => void;
   onSave: (input: GardenPlantInput) => Promise<void>;

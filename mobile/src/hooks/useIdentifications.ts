@@ -4,7 +4,7 @@ import { apiClient } from '../services/api';
 import type { Identification } from '../types';
 
 // historial del usuario (más nuevas primero), sin las fotos que no se pudieron reconocer:
-// esas quedan guardadas en el backend (cuentan para el tope diario de Gemini) pero no se muestran.
+// esas quedan guardadas en el backend (cuentan para el tope diario de la IA) pero no se muestran.
 // Se recarga cada vez que la pantalla vuelve a estar en foco, ej: al volver de identificar o de borrar una.
 export function useIdentifications() {
   const [items, setItems] = useState<Identification[]>([]);

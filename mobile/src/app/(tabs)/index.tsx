@@ -23,11 +23,15 @@ import { useGarden } from '../../hooks/useGarden';
 import { groupBySpecies, isToxic } from '../../services/collection';
 import { daysUntilWatering, isDue } from '../../services/reminders';
 import { displayName } from '../../services/names';
-import { COLORS, TIPO_STYLE, TOXIC_STYLE } from '../../config/constants';
+import {
+  COLORS,
+  TIPO_STYLE,
+  TOXIC_STYLE,
+  WATER_STYLE,
+} from '../../config/constants';
 import type { GardenPlant } from '../../types';
 
 const RECENT_COUNT = 8;
-const TIPOS = ['planta', 'animal'] as const;
 const WATER_TEXT = '#854F0B';
 
 function greeting() {
@@ -84,6 +88,26 @@ export default function HomeScreen() {
   const gardenPlants = [...garden.plants].sort(
     (a, b) => daysUntilWatering(a) - daysUntilWatering(b),
   );
+  const stats = [
+    {
+      label: 'Plantas',
+      count: items.filter((item) => item.tipo === 'planta').length,
+      loading,
+      icon: TIPO_STYLE.planta.icon,
+      background: TIPO_STYLE.planta.soft,
+      color: TIPO_STYLE.planta.text,
+      href: '/collection?tipo=todas',
+    },
+    {
+      label: 'En mi jardín',
+      count: garden.plants.length,
+      loading: garden.loading,
+      icon: 'watering-can-outline',
+      background: WATER_STYLE.background,
+      color: WATER_STYLE.text,
+      href: '/collection?tipo=jardin',
+    },
+  ] as const;
   // una por especie (la más nueva).
   const toxic = groupBySpecies(items.filter(isToxic)).map((g) => g.items[0]);
 
@@ -115,38 +139,34 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.stats}>
-          {TIPOS.map((tipo) => {
-            const style = TIPO_STYLE[tipo];
-            const count = items.filter((item) => item.tipo === tipo).length;
-            return (
-              <Pressable
-                key={tipo}
-                accessibilityRole="button"
-                accessibilityLabel={`${style.plural}: ${count}`}
-                onPress={() => router.push(`/collection?tipo=${tipo}`)}
-                style={({ pressed }) => [
-                  styles.stat,
-                  { backgroundColor: style.soft },
-                  pressed && styles.pressed,
-                ]}
+          {stats.map((stat) => (
+            <Pressable
+              key={stat.label}
+              accessibilityRole="button"
+              accessibilityLabel={`${stat.label}: ${stat.count}`}
+              onPress={() => router.push(stat.href)}
+              style={({ pressed }) => [
+                styles.stat,
+                { backgroundColor: stat.background },
+                pressed && styles.pressed,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={stat.icon}
+                size={20}
+                color={stat.color}
+              />
+              <Text style={[styles.statCount, { color: stat.color }]}>
+                {stat.loading ? '–' : stat.count}
+              </Text>
+              <Text
+                style={[styles.statLabel, { color: stat.color }]}
+                numberOfLines={1}
               >
-                <MaterialCommunityIcons
-                  name={style.icon}
-                  size={20}
-                  color={style.text}
-                />
-                <Text style={[styles.statCount, { color: style.text }]}>
-                  {loading ? '–' : count}
-                </Text>
-                <Text
-                  style={[styles.statLabel, { color: style.text }]}
-                  numberOfLines={1}
-                >
-                  {style.plural}
-                </Text>
-              </Pressable>
-            );
-          })}
+                {stat.label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
 
         {!loading && toxic.length > 0 && (
@@ -290,7 +310,7 @@ export default function HomeScreen() {
             <Text style={styles.emptyTitle}>Tu colección está vacía</Text>
             <Text style={styles.emptyText}>
               Tocá el botón de la cámara de abajo para identificar tu primera
-              planta o animal.
+              planta.
             </Text>
             <MaterialCommunityIcons
               name="arrow-down"
@@ -329,7 +349,6 @@ export default function HomeScreen() {
                 </Text>
                 <Text style={styles.cardDate} numberOfLines={1}>
                   {formatRelativeDate(item.createdAt)}
-                  {item.probabilidad != null ? ` · ${item.probabilidad}%` : ''}
                 </Text>
               </Pressable>
             ))}

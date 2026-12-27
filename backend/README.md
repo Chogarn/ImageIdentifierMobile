@@ -1,10 +1,10 @@
 # ImageIdentifier — Backend
 
-API REST en **NestJS** que usa la app mobile. Maneja usuarios, guarda las fotos y le pide a **Gemini** que identifique plantas y animales.
+API REST en **NestJS** que usa la app mobile. Maneja usuarios, guarda las fotos y identifica plantas con **Pl@ntNet**. Los textos de la ficha y los diagnósticos los escribe **Gemma 4**, en Cloudflare Workers AI.
 
 ## Stack
 
-NestJS 11 · TypeORM · PostgreSQL 16 (Docker) · JWT (Passport) · bcrypt · `@nestjs/throttler` · Google Gemini (`gemini-3.1-flash-lite`) · Jest
+NestJS 11 · TypeORM · PostgreSQL 16 (Docker) · JWT (Passport) · bcrypt · `@nestjs/throttler` · Pl@ntNet · Gemma 4 (Cloudflare Workers AI) · Jest
 
 ## Endpoints
 
@@ -30,19 +30,31 @@ Cada usuario solo puede ver y borrar lo suyo.
 
 ## Protección de costos y abuso
 
-La API de Gemini se usa en su capa gratuita, y el backend se asegura de no salir de ella:
+Pl@ntNet y Cloudflare se usan en sus planes gratis, y el backend se asegura de no salir de ellos:
 
-- **Tope diario** (`GEMINI_DAILY_LIMIT`, 800 por defecto): antes de cada llamada se cuentan las identificaciones, los diagnósticos y las correcciones del día, incluidas las de cuentas borradas (`deleted_account_usage`, solo la fecha). Las identificaciones borradas también cuentan (`withDeleted`), así que borrar historial no libera cupo.
-- **Tope por minuto** (`GEMINI_RPM_LIMIT`, 8 por defecto): ventana deslizante en memoria.
+- **Tope diario** (`FREE_AI_DAILY_LIMIT`, 300 por defecto): antes de cada llamada se cuentan las identificaciones, los diagnósticos y las correcciones del día, incluidas las de cuentas borradas (`deleted_account_usage`, solo la fecha). Las identificaciones borradas también cuentan (`withDeleted`), así que borrar historial no libera cupo.
+- **Tope por minuto** (`FREE_AI_RPM_LIMIT`, 20 por defecto): ventana deslizante en memoria.
 - **Rate limiting** global y más estricto en login, registro, identificación y diagnóstico.
 - Imágenes de 5 MB como máximo, con chequeo de tipo MIME.
-- La foto se guarda en Postgres (tabla `photos`) recién cuando Gemini respondió bien y en la misma transacción que la identificación: se guardan las dos o ninguna.
+- La foto se guarda en Postgres (tabla `photos`) recién cuando la IA respondió bien y en la misma transacción que la identificación: se guardan las dos o ninguna.
 - Las fotos solo se sirven a través de endpoints autenticados, nunca como archivos estáticos públicos.
+
+## Cómo identifica
+
+1. A la vez, Pl@ntNet propone las especies y Gemma dice si en la foto hay una planta.
+2. Si hay una planta, la especie, la confianza y las alternativas salen de Pl@ntNet. Si Pl@ntNet falla o no la reconoce, se usa la especie que propone Gemma, con confianza media y sin alternativas.
+3. Gemma escribe la ficha de esa especie mirando la foto.
+
+El diagnóstico y la ficha de una alternativa los escribe Gemma. Las claves están explicadas en `.env.example`.
+
+**Gemini como alternativa:** con `AI_PROVIDER=gemini` hace todo Google Gemini (`gemini-3.1-flash-lite`), con sus topes `GEMINI_DAILY_LIMIT` y `GEMINI_RPM_LIMIT`. Su plan gratis no se puede usar en una app con usuarios en Europa: solo para desarrollo local.
+
+La app es solo de plantas: un animal sale como no reconocido. `IDENTIFY_ANIMALS=true` los vuelve a activar.
 
 ## Correrlo en local
 
 ```bash
-cp .env.example .env        # y completar GEMINI_API_KEY y JWT_SECRET
+cp .env.example .env        # y completar JWT_SECRET, DB_PASSWORD y las claves de la IA
 docker-compose up -d        # Postgres en el puerto 5433
 npm install
 npm run start:dev           # http://localhost:3002

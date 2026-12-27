@@ -104,7 +104,7 @@ export class IdentificationController {
   }
 
   // devuelve la foto de una identificación. Límite más alto que el global
-  // porque la colección pide muchas miniaturas de golpe (no llama a Gemini).
+  // porque la colección pide muchas miniaturas de golpe (no llama a la IA).
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 300, ttl: 60000 } })
   @Get(':id/image')
@@ -119,7 +119,7 @@ export class IdentificationController {
     );
   }
 
-  // diagnostica una planta ya identificada con una foto de cerca. Usa una llamada a Gemini
+  // diagnostica una planta ya identificada con una foto de cerca. Usa una llamada a la IA
   // (cuenta para el mismo tope diario que identify), por eso el mismo límite por minuto.
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -143,7 +143,7 @@ export class IdentificationController {
   }
 
   // "no es esta, es la otra": elige una de las alternativas como especie principal.
-  // Puede llamar a Gemini (cuenta para el tope diario), por eso el mismo límite por minuto.
+  // Puede llamar a la IA (cuenta para el tope diario), por eso el mismo límite por minuto.
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(':id/alternatives/:index')
@@ -168,7 +168,7 @@ export class IdentificationController {
     return this.identificationService.getDiagnoses(id, req.user.userId);
   }
 
-  // para la pantalla Salud: el último diagnóstico de cada planta. No llama a Gemini.
+  // para la pantalla Salud: el último diagnóstico de cada planta. No llama a la IA.
   @UseGuards(JwtAuthGuard)
   @Get('diagnoses/latest')
   async getLatestDiagnoses(@Request() req: AuthenticatedRequest) {
@@ -192,7 +192,7 @@ export class IdentificationController {
     );
   }
 
-  // apodo, notas y favorita. No llama a Gemini.
+  // apodo, notas y favorita. No llama a la IA.
   @UseGuards(JwtAuthGuard)
   @Patch(':id')
   async update(

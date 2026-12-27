@@ -9,7 +9,7 @@ import { pickPhoto, shrinkIfNeeded } from '../../services/photos';
 import { COLORS } from '../../config/constants';
 
 interface CameraCaptureProps {
-  // texto de ayuda arriba (ej: "Encuadrá la planta o el animal").
+  // texto de ayuda arriba (ej: "Encuadrá la planta").
   hint: string;
   // foto lista (ya achicada), sacada con la cámara o elegida de la galería.
   onPhoto: (uri: string) => void;
