@@ -6,9 +6,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { PrivacyLink } from '../../components/ui/PrivacyLink';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../config/constants';
 
 export default function RegisterScreen() {
+  const insets = useSafeAreaInsets();
   const { register } = useAuth();
   const router = useRouter();
   const [form, setForm] = useState({
@@ -80,7 +82,10 @@ export default function RegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 40 },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>

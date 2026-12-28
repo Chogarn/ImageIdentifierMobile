@@ -12,12 +12,14 @@ import { CameraCapture } from '../components/camera/CameraCapture';
 import { pickPhoto, uploadPhoto, type PhotoSource } from '../services/photos';
 import { isUnsure } from '../services/names';
 import { getCurrentCoords } from '../services/location';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../config/constants';
 import type { Identification } from '../types';
 
 type Source = PhotoSource;
 
 export default function CameraScreen() {
+  const insets = useSafeAreaInsets();
   // el botón de la barra abre esta pantalla con ?source=camera para ir directo a la cámara.
   const { source: initialSource } = useLocalSearchParams<{ source?: Source }>();
   const router = useRouter();
@@ -143,7 +145,12 @@ export default function CameraScreen() {
     <AuthGuard>
       <View style={styles.container}>
         <ScreenHeader title="Nueva identificación" />
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + 20 },
+          ]}
+        >
           {!imageUri && (
             <>
               <View style={styles.intro}>

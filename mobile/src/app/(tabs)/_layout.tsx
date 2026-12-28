@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../config/constants';
 
 // botón central: única entrada para identificar. Abre la cámara directo en lugar de cambiar de pestaña.
@@ -25,6 +26,8 @@ function CameraTabButton() {
 }
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs
       screenOptions={{
@@ -35,8 +38,10 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: COLORS.surface,
           borderTopColor: COLORS.border,
-          height: 72,
-          paddingBottom: 12,
+          // más lo que ocupan abajo los botones de Android o la línea de gestos: con un alto
+          // fijo quedan encima de los nombres.
+          height: 72 + insets.bottom,
+          paddingBottom: 12 + insets.bottom,
           paddingTop: 6,
         },
         tabBarLabelStyle: {

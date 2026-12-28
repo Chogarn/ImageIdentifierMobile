@@ -33,7 +33,10 @@ export function AuthScreen({ title, icon, onBack, children }: AuthScreenProps) {
         onPress={onBack}
       />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 40 },
+        ]}
         // con el teclado abierto, el botón responde al primer toque.
         keyboardShouldPersistTaps="handled"
       >
@@ -57,7 +60,6 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 24,
     paddingTop: 8,
-    paddingBottom: 40,
     gap: 16,
   },
   icon: {

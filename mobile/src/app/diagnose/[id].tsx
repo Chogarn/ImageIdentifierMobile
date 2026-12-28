@@ -10,12 +10,14 @@ import { Button } from '../../components/ui/Button';
 import { DiagnosisCard } from '../../components/identification/DiagnosisCard';
 import { CameraCapture } from '../../components/camera/CameraCapture';
 import { pickPhoto, uploadPhoto, type PhotoSource } from '../../services/photos';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../config/constants';
 import type { Diagnosis } from '../../types';
 
 // diagnostica una planta que ya está en la colección: ya sabemos qué planta es,
 // solo hace falta una foto de cerca de la parte que se ve mal.
 export default function DiagnoseScreen() {
+  const insets = useSafeAreaInsets();
   const { id, nombre } = useLocalSearchParams<{ id: string; nombre?: string }>();
   const router = useRouter();
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -85,7 +87,12 @@ export default function DiagnoseScreen() {
     <AuthGuard>
       <View style={styles.container}>
         <ScreenHeader title="¿Qué le pasa?" />
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + 20 },
+          ]}
+        >
           {result && imageUri ? (
             <>
               <Text style={styles.resultTitle}>Diagnóstico de {plantName}</Text>

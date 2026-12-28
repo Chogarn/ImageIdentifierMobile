@@ -6,9 +6,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ApiError } from '../../services/api';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../config/constants';
 
 export default function LoginScreen() {
+  const insets = useSafeAreaInsets();
   const { login, resendCode, accountDeleted } = useAuth();
   const router = useRouter();
   const [deletedNotice, setDeletedNotice] = useState(accountDeleted);
@@ -50,7 +52,10 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 40 },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
