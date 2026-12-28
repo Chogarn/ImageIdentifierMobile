@@ -63,7 +63,7 @@ export function privacyPage(contact: Contact): string {
   <li><strong>Pl@ntNet</strong> (alojado en Francia) recibe la foto para reconocer la planta. No recibe tu nombre, correo ni ubicación. Declara que no guarda las fotos ni entrena con ellas.</li>
   <li><strong>Cloudflare</strong> recibe la foto y escribe la ficha con inteligencia artificial. Declara que no conserva ese contenido después de responder ni entrena con él.</li>
   <li><strong>Vercel</strong> (servidor) y <strong>Neon</strong> (base de datos) alojan la app en Fráncfort. Pueden registrar datos técnicos, como tu dirección IP.</li>
-  <li><strong>Gmail</strong>, de Google, envía los correos con los códigos.</li>
+  <li><strong>Gmail</strong>, de Google, envía los correos con los códigos. Por ahora salen de la cuenta de otro proyecto del mismo responsable, un gestor de gastos, así que podés ver ese remitente.</li>
   <li><strong>OpenStreetMap</strong> y <strong>jsDelivr</strong> entregan el mapa. Reciben tu dirección IP, y OpenStreetMap también la zona que estás mirando.</li>
 </ul>
 <p>Cloudflare, Vercel, Neon y Google son empresas de Estados Unidos, así que parte de los datos puede tratarse fuera de la Unión Europea.</p>
