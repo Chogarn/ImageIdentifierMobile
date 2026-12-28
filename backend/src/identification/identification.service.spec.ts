@@ -1,6 +1,8 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { In } from 'typeorm';
 import { IdentificationService } from './identification.service';
 import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
@@ -8,20 +10,32 @@ import { Correction } from './entities/correction.entity';
 import { DeletedAccountUsage } from './entities/deleted-account-usage.entity';
 import { Photo } from './entities/photo.entity';
 import { User } from '../users/entities/user.entity';
+import { GardenPlant } from '../garden/entities/garden-plant.entity';
 import { SpeciesAi } from './ai/species-ai';
 import { sanitizeAlternativas } from './identification-detalles';
 
 describe('IdentificationService', () => {
   let service: IdentificationService;
   const repository = {
-    softDelete: jest.fn(),
     create: jest.fn(),
-    save: jest.fn(),
     findOne: jest.fn(),
     count: jest.fn(),
     manager: { transaction: jest.fn() },
   };
+  // el manager de las transacciones que bloquean la planta antes de escribir.
+  const manager = {
+    findOne: jest.fn(),
+    find: jest.fn(),
+    save: jest.fn(),
+    insert: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+    softDelete: jest.fn(),
+  };
+  const config = { get: jest.fn() };
   const diagnosisRepository = {
+    create: jest.fn(),
+    manager: repository.manager,
     count: jest.fn(),
     find: jest.fn(),
     findOne: jest.fn(),
@@ -46,6 +60,11 @@ describe('IdentificationService', () => {
     jest.resetAllMocks();
     ai.dailyLimit = 800;
     deletedAccountUsageRepository.count.mockResolvedValue(0);
+    repository.manager.transaction.mockImplementation(
+      (run: (m: typeof manager) => Promise<unknown>) => run(manager),
+    );
+    manager.findOne.mockResolvedValue({ id: 'id-1', imageFile: 'a.jpeg' });
+    manager.save.mockImplementation((item: unknown) => Promise.resolve(item));
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -65,6 +84,7 @@ describe('IdentificationService', () => {
           useValue: deletedAccountUsageRepository,
         },
         { provide: getRepositoryToken(Photo), useValue: photoRepository },
+        { provide: ConfigService, useValue: config },
       ],
     }).compile();
 
@@ -137,6 +157,30 @@ describe('IdentificationService', () => {
       });
     });
 
+    it.each([
+      ['el de siempre', undefined, 40],
+      ['el configurado', '10', 10],
+    ])('respeta el tope por persona (%s)', async (_, value, limit) => {
+      config.get.mockReturnValue(value);
+      // esta persona ya usó todo lo suyo; el tope general está lejos.
+      repository.count.mockImplementation(
+        ({ where }: { where: { userId?: string } }) =>
+          Promise.resolve(
+            { 'user-1': limit, 'user-2': 0 }[where.userId ?? ''] ?? 50,
+          ),
+      );
+      ai.identify.mockResolvedValue({ tipo: 'desconocido' });
+
+      await expect(
+        service.identify(image, 'image/jpeg', 'user-1'),
+      ).rejects.toThrow(`tus ${limit} consultas`);
+      expect(ai.identify).not.toHaveBeenCalled();
+
+      await expect(
+        service.identify(image, 'image/jpeg', 'user-2'),
+      ).resolves.toBeDefined();
+    });
+
     it('respeta el tope por minuto de la IA', async () => {
       ai.identify.mockResolvedValue({
         tipo: 'desconocido',
@@ -160,9 +204,6 @@ describe('IdentificationService', () => {
         apodo: 'La del balcón',
         favorita: true,
       });
-      repository.save.mockImplementation((item: Identification) =>
-        Promise.resolve(item),
-      );
 
       await expect(
         service.update('id-1', 'user-1', { favorita: false }),
@@ -179,9 +220,6 @@ describe('IdentificationService', () => {
         apodo: 'La del balcón',
         notas: 'Regalo',
       });
-      repository.save.mockImplementation((item: Identification) =>
-        Promise.resolve(item),
-      );
 
       await expect(
         service.update('id-1', 'user-1', { apodo: null }),
@@ -197,27 +235,91 @@ describe('IdentificationService', () => {
       await expect(
         service.update('id-1', 'user-2', { apodo: 'x' }),
       ).rejects.toBeInstanceOf(NotFoundException);
-      expect(repository.save).not.toHaveBeenCalled();
+      expect(manager.save).not.toHaveBeenCalled();
     });
   });
 
   describe('remove', () => {
-    it('hace borrado lógico solo de una identificación del usuario', async () => {
-      repository.softDelete.mockResolvedValue({ affected: 1 });
+    it('borra fotos y jardín, vacía las filas y las oculta', async () => {
+      manager.find.mockResolvedValue([
+        { imageFile: 'b.jpeg' },
+        { imageFile: null },
+      ]);
+      const own = { identificationId: 'id-1', userId: 'user-1' };
 
       await service.remove('id-1', 'user-1');
 
-      expect(repository.softDelete).toHaveBeenCalledWith({
-        id: 'id-1',
+      expect(manager.delete).toHaveBeenCalledWith(Photo, {
+        name: In(['a.jpeg', 'b.jpeg']),
         userId: 'user-1',
+      });
+      expect(manager.delete).toHaveBeenCalledWith(GardenPlant, own);
+      expect(manager.update).toHaveBeenCalledWith(
+        Diagnosis,
+        own,
+        expect.objectContaining({ causa: '', imageFile: null }),
+      );
+      expect(manager.update).toHaveBeenCalledWith(
+        Identification,
+        { id: 'id-1' },
+        expect.objectContaining({
+          notas: null,
+          imageFile: null,
+          latitude: null,
+          longitude: null,
+        }),
+      );
+      // la fila queda: el tope diario la cuenta.
+      expect(manager.softDelete).toHaveBeenCalledWith(Identification, {
+        id: 'id-1',
       });
     });
 
-    it('lanza 404 si no existe o no es del usuario', async () => {
-      repository.softDelete.mockResolvedValue({ affected: 0 });
+    it('lanza 404 y no toca nada si no existe o no es del usuario', async () => {
+      manager.findOne.mockResolvedValue(null);
 
       await expect(service.remove('id-1', 'user-2')).rejects.toBeInstanceOf(
         NotFoundException,
+      );
+      expect(manager.findOne).toHaveBeenCalledWith(
+        Identification,
+        expect.objectContaining({ where: { id: 'id-1', userId: 'user-2' } }),
+      );
+      expect(manager.delete).not.toHaveBeenCalled();
+      expect(manager.softDelete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('una planta borrada mientras responde la IA', () => {
+    it('no se vuelve a escribir al editarla', async () => {
+      repository.findOne.mockResolvedValue({ id: 'id-1', userId: 'user-1' });
+      manager.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.update('id-1', 'user-1', { notas: 'x' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+
+    it('su diagnóstico cuenta para el tope, pero sin foto ni textos', async () => {
+      repository.findOne.mockResolvedValue({ id: 'id-1', tipo: 'planta' });
+      repository.count.mockResolvedValue(0);
+      diagnosisRepository.count.mockResolvedValue(0);
+      correctionRepository.count.mockResolvedValue(0);
+      diagnosisRepository.create.mockImplementation((item: unknown) => item);
+      ai.diagnose.mockResolvedValue({ estado: 'problema', causa: 'Hongos' });
+      manager.findOne.mockResolvedValue(null);
+
+      await service.diagnose(
+        'id-1',
+        Buffer.from('foto'),
+        'image/jpeg',
+        'user-1',
+      );
+
+      expect(manager.insert).not.toHaveBeenCalled();
+      expect(manager.save).toHaveBeenCalledWith(
+        expect.objectContaining({ causa: '', imageFile: null }),
       );
     });
   });
@@ -323,9 +425,6 @@ describe('IdentificationService', () => {
           },
         ],
       });
-      repository.save.mockImplementation((item: unknown) =>
-        Promise.resolve(item),
-      );
 
       const result = await service.chooseAlternative('id-1', 0, 'user-1');
 
@@ -366,7 +465,7 @@ describe('IdentificationService', () => {
       await expect(
         service.chooseAlternative('id-1', 0, 'user-1'),
       ).rejects.toThrow('límite diario');
-      expect(repository.save).not.toHaveBeenCalled();
+      expect(manager.save).not.toHaveBeenCalled();
     });
 
     it('lanza 400 si la opción no existe', async () => {

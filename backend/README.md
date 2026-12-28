@@ -25,7 +25,7 @@ NestJS 11 · TypeORM · PostgreSQL 16 (Docker) · JWT (Passport) · bcrypt · `@
 | GET | `/identification/history?tipo=` | JWT | Historial del usuario, filtrable por `planta` / `animal` |
 | GET | `/identification/:id` | JWT | Una identificación con sus detalles |
 | GET | `/identification/:id/image` | JWT | La foto original |
-| DELETE | `/identification/:id` | JWT | Borrado lógico |
+| DELETE | `/identification/:id` | JWT | Borra fotos, textos y ubicación; la fila queda vacía para el tope diario |
 | POST | `/identification/:id/diagnose` | JWT | Diagnóstico de salud de una planta con una segunda foto |
 | GET | `/identification/:id/diagnoses` | JWT | Diagnósticos de esa planta |
 | GET | `/identification/diagnoses/:id/image` | JWT | Foto de un diagnóstico |
@@ -37,6 +37,7 @@ Cada usuario solo puede ver y borrar lo suyo.
 Pl@ntNet y Cloudflare se usan en sus planes gratis, y el backend se asegura de no salir de ellos:
 
 - **Tope diario** (`FREE_AI_DAILY_LIMIT`, 300 por defecto): antes de cada llamada se cuentan las identificaciones, los diagnósticos y las correcciones del día, incluidas las de cuentas borradas (`deleted_account_usage`, solo la fecha). Las identificaciones borradas también cuentan (`withDeleted`), así que borrar historial no libera cupo.
+- **Tope por persona** (`USER_AI_DAILY_LIMIT`, 40 por defecto): las mismas filas, solo las de quien consulta.
 - **Tope por minuto** (`FREE_AI_RPM_LIMIT`, 20 por defecto): ventana deslizante en memoria.
 - **Rate limiting** global y más estricto en login, registro, identificación y diagnóstico.
 - Imágenes de 4 MB como máximo, con chequeo de tipo MIME.

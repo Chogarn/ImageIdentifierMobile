@@ -53,7 +53,7 @@ mobile/     Expo + React Native                         → ver mobile/README.md
 
 **Dos IA, cada una en lo suyo.** Un modelo de lenguaje abierto se equivocaba de especie y daba porcentajes de seguridad que no servían. Por eso la especie, la confianza y las alternativas salen de Pl@ntNet, que se especializa en plantas, y Gemma solo descarta las fotos que no son de una planta y escribe los textos. El backend también puede usar Google Gemini (`AI_PROVIDER=gemini`), pero su plan gratis no se puede ofrecer a usuarios en Europa.
 
-**Borrar no devuelve cupo.** El historial usa borrado lógico (`softDelete`) y el conteo diario incluye las filas borradas. Así no se pueden borrar identificaciones para conseguir más llamadas a la IA. Si alguien borra su cuenta, se elimina todo y quedan solo las fechas de sus llamadas recientes, sin nada que diga de quién fueron.
+**Borrar no devuelve cupo.** Al borrar una planta se eliminan sus fotos, notas y ubicación, pero la fila queda vacía y oculta (`softDelete`), y el conteo diario la incluye. Así no se pueden borrar identificaciones para conseguir más llamadas a la IA. Si alguien borra su cuenta, se elimina todo y quedan solo las fechas de sus llamadas recientes, sin nada que diga de quién fueron.
 
 **Respuestas estructuradas.** A Gemma se le pide un JSON con un *schema*, y el backend valida la respuesta (y reintenta una vez si vino mal), así que siempre trabaja con objetos con la forma esperada (enums para tipo, confianza, estado de salud, urgencia) en lugar de texto libre que haya que interpretar.
 

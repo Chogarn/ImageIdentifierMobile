@@ -72,7 +72,7 @@ export default function IdentificationDetailScreen() {
   const confirmRemove = () => {
     Alert.alert(
       'Eliminar identificación',
-      '¿Seguro que querés sacarla de tu colección?',
+      'Se borran también sus fotos, notas y diagnósticos. No se puede deshacer.',
       [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Eliminar', style: 'destructive', onPress: remove },

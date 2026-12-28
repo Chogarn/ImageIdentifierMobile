@@ -5,7 +5,7 @@ import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button } from '../ui/Button';
-import { pickPhoto, shrinkIfNeeded } from '../../services/photos';
+import { pickPhoto, preparePhoto } from '../../services/photos';
 import { COLORS } from '../../config/constants';
 
 interface CameraCaptureProps {
@@ -37,7 +37,7 @@ export function CameraCapture({ hint, onPhoto, onCancel }: CameraCaptureProps) {
       // en el emulador de Android expo-camera no captura de verdad: devuelve una imagen
       // generada (negra). En un teléfono real saca la foto normal.
       const photo = await cameraRef.current.takePictureAsync({ quality: 0.7 });
-      onPhoto(await shrinkIfNeeded(photo));
+      onPhoto(await preparePhoto(photo));
     } catch {
       setError('No pudimos sacar la foto. Probá de nuevo.');
       setBusy(false);

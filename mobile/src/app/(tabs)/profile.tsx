@@ -10,6 +10,7 @@ import { ChangePasswordSheet } from '../../components/profile/ChangePasswordShee
 import { DeleteAccountSheet } from '../../components/profile/DeleteAccountSheet';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { PrivacyLink } from '../../components/ui/PrivacyLink';
 import { COLORS } from '../../config/constants';
 
 interface ProfileFieldProps {
@@ -118,14 +119,16 @@ export default function ProfileScreen() {
             Cerrar sesión
           </Button>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setSheet('delete')}
-            hitSlop={8}
-            style={styles.deleteAccount}
-          >
-            <Text style={styles.deleteAccountText}>Borrar mi cuenta</Text>
-          </Pressable>
+          <View style={styles.links}>
+            <PrivacyLink />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSheet('delete')}
+              hitSlop={8}
+            >
+              <Text style={styles.deleteAccountText}>Borrar mi cuenta</Text>
+            </Pressable>
+          </View>
         </ScrollView>
         {sheet === 'edit' && user && (
           <EditProfileSheet
@@ -180,8 +183,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.primary,
   },
-  deleteAccount: {
-    alignSelf: 'center',
+  links: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 28,
     marginTop: 24,
   },
   deleteAccountText: {

@@ -5,6 +5,7 @@ import { Link, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { PrivacyLink } from '../../components/ui/PrivacyLink';
 import { COLORS } from '../../config/constants';
 
 export default function RegisterScreen() {
@@ -144,6 +145,11 @@ export default function RegisterScreen() {
             secureTextEntry
           />
 
+          <Text style={styles.legal}>
+            Al crear la cuenta confirmás que tenés al menos 14 años. Mirá qué
+            guardamos en <PrivacyLink />.
+          </Text>
+
           <Button
             onPress={handleSubmit}
             loading={loading}
@@ -210,6 +216,12 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     textAlign: 'center',
     marginBottom: 4,
+  },
+  legal: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
   },
   footer: {
     flexDirection: 'row',

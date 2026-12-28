@@ -43,20 +43,20 @@ export async function pickPhoto(source: PhotoSource): Promise<PickPhotoResult> {
     return null;
   }
 
-  return { uri: await shrinkIfNeeded(result.assets[0]) };
+  return { uri: await preparePhoto(result.assets[0]) };
 }
 
-// achica una foto a MAX_WIDTH si hace falta (también la usa la cámara propia de la app).
-export async function shrinkIfNeeded(photo: {
+// deja la foto lista para subir (también la usa la cámara propia de la app): la achica a
+// MAX_WIDTH si hace falta y siempre la vuelve a guardar, porque así pierde los datos
+// escondidos que traen las fotos de la galería, como el lugar donde se sacaron.
+export async function preparePhoto(photo: {
   uri: string;
   width?: number;
 }): Promise<string> {
-  if (!photo.width || photo.width <= MAX_WIDTH) {
-    return photo.uri;
-  }
-
   const context = ImageManipulator.manipulate(photo.uri);
-  context.resize({ width: MAX_WIDTH });
+  if (photo.width && photo.width > MAX_WIDTH) {
+    context.resize({ width: MAX_WIDTH });
+  }
   const rendered = await context.renderAsync();
   const saved = await rendered.saveAsync({
     format: SaveFormat.JPEG,

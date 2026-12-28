@@ -13,8 +13,10 @@ import { Correction } from './entities/correction.entity';
 import { DeletedAccountUsage } from './entities/deleted-account-usage.entity';
 import { Photo } from './entities/photo.entity';
 import { User } from '../users/entities/user.entity';
+import { GardenPlant } from '../garden/entities/garden-plant.entity';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, EntityManager, Repository } from 'typeorm';
+import { Between, EntityManager, In, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import {
   clampProbabilidad,
@@ -40,6 +42,33 @@ const STORABLE_IMAGE_EXTENSIONS: Record<string, string> = {
   'image/heif': 'heif',
 };
 
+// con qué quedan las filas de una planta borrada: siguen ahí solo para el tope diario.
+const ERASED_IDENTIFICATION = {
+  nombreComun: '',
+  nombreCientifico: '',
+  familia: '',
+  descripcion: '',
+  probabilidad: null,
+  alternativas: null,
+  detalles: null,
+  apodo: null,
+  notas: null,
+  favorita: false,
+  imageFile: null,
+  latitude: null,
+  longitude: null,
+};
+const ERASED_DIAGNOSIS = {
+  problema: '',
+  causa: '',
+  tratamiento: '',
+  imageFile: null,
+};
+
+// consultas a la IA por día y por persona: el tope general es de todos, y sin este uno solo
+// podría gastarlo entero.
+const DEFAULT_USER_DAILY_LIMIT = 40;
+
 // el servicio de identificación es responsable de manejar la lógica relacionada con las identificaciones, incluyendo la comunicación con el modelo de IA generativa y la interacción con la base de datos.
 @Injectable()
 export class IdentificationService {
@@ -59,11 +88,13 @@ export class IdentificationService {
     private readonly deletedAccountUsageRepository: Repository<DeletedAccountUsage>,
     @InjectRepository(Photo)
     private readonly photoRepository: Repository<Photo>,
+    private readonly configService: ConfigService,
   ) {}
 
-  // corta ANTES de llamar a la IA si nos acercamos al cupo gratis (diario o por minuto).
+  // corta ANTES de llamar a la IA si nos acercamos al cupo gratis (diario o por minuto) o si
+  // esta persona ya usó su parte del día.
   // Cada IA trae sus topes, con margen bajo los límites reales.
-  private async ensureWithinFreeTier(): Promise<void> {
+  private async ensureWithinFreeTier(userId: string): Promise<void> {
     const { dailyLimit, rpmLimit } = this.ai;
 
     const startOfDay = new Date();
@@ -73,18 +104,32 @@ export class IdentificationService {
 
     // cada identificación, diagnóstico y corrección es una consulta a la IA: suman juntos al mismo tope.
     const today = { createdAt: Between(startOfDay, endOfDay) };
-    const counts = await Promise.all([
-      this.identificationRepository.count({
-        where: today,
+    const countCalls = async (where: typeof today & { userId?: string }) => {
+      const counts = await Promise.all([
         // incluye las borradas: borrar del historial no devuelve cupo.
-        withDeleted: true,
-      }),
-      this.diagnosisRepository.count({ where: today }),
-      this.correctionRepository.count({ where: today }),
+        this.identificationRepository.count({ where, withDeleted: true }),
+        this.diagnosisRepository.count({ where }),
+        this.correctionRepository.count({ where }),
+      ]);
+      return counts.reduce((total, count) => total + count, 0);
+    };
+    const [allCount, userCount, deletedAccountsCount] = await Promise.all([
+      countCalls(today),
+      countCalls({ ...today, userId }),
       // las de cuentas que ya no existen.
       this.deletedAccountUsageRepository.count({ where: today }),
     ]);
-    const todayCount = counts.reduce((total, count) => total + count, 0);
+    const todayCount = allCount + deletedAccountsCount;
+
+    const userLimit =
+      Number(this.configService.get<string>('USER_AI_DAILY_LIMIT')) ||
+      DEFAULT_USER_DAILY_LIMIT;
+    if (userCount >= userLimit) {
+      throw new HttpException(
+        `Llegaste a tus ${userLimit} consultas de hoy. Probá de nuevo mañana.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
 
     if (todayCount >= dailyLimit) {
       throw new HttpException(
@@ -146,7 +191,7 @@ export class IdentificationService {
     location: { latitude: number; longitude: number } | null = null,
   ): Promise<Identification> {
     // corta acá si estamos cerca del cupo gratis, antes de gastar una consulta real.
-    await this.ensureWithinFreeTier();
+    await this.ensureWithinFreeTier(userId);
 
     try {
       const parsed = await this.ai.identify({ data: imageBuffer, mimeType });
@@ -214,7 +259,7 @@ export class IdentificationService {
     }
 
     // mismo control que identify: corta antes de gastar una consulta real.
-    await this.ensureWithinFreeTier();
+    await this.ensureWithinFreeTier(userId);
 
     try {
       const parsed = await this.ai.diagnose(planta, {
@@ -230,6 +275,10 @@ export class IdentificationService {
 
       return await this.diagnosisRepository.manager.transaction(
         async (manager) => {
+          // la borró mientras la IA respondía: queda la fila para el tope, sin contenido.
+          if (!(await this.lockOwn(manager, identificationId, userId))) {
+            return manager.save(Object.assign(diagnosis, ERASED_DIAGNOSIS));
+          }
           diagnosis.imageFile = await this.storeImage(
             manager,
             imageBuffer,
@@ -271,7 +320,7 @@ export class IdentificationService {
     if (elegida.familia && elegida.descripcion) {
       ficha = elegida;
     } else {
-      await this.ensureWithinFreeTier();
+      await this.ensureWithinFreeTier(userId);
       ficha = await this.fetchFicha(item, elegida);
       await this.correctionRepository.save(
         this.correctionRepository.create({ identificationId: id, userId }),
@@ -301,7 +350,7 @@ export class IdentificationService {
     ].sort((a, b) => b.probabilidad - a.probabilidad);
     item.corregida = true;
 
-    return this.identificationRepository.save(item);
+    return this.saveOwn(item);
   }
 
   // pide a la IA familia, descripción y ficha de una especie que eligió el usuario.
@@ -474,18 +523,55 @@ export class IdentificationService {
     if (dto.notas !== undefined) item.notas = dto.notas;
     if (dto.favorita !== undefined) item.favorita = dto.favorita;
 
-    return this.identificationRepository.save(item);
+    return this.saveOwn(item);
   }
 
-  // el método remove oculta una identificación del historial (borrado lógico). Solo el dueño puede borrarla.
-  async remove(id: string, userId: string): Promise<void> {
-    const result = await this.identificationRepository.softDelete({
-      id,
-      userId,
-    });
+  // guarda los cambios solo si la planta sigue ahí: sin esto, borrarla mientras responde la
+  // IA volvería a escribir lo borrado.
+  private saveOwn(item: Identification): Promise<Identification> {
+    return this.identificationRepository.manager.transaction(
+      async (manager) => {
+        if (!(await this.lockOwn(manager, item.id, item.userId))) {
+          throw new NotFoundException('Identificación no encontrada');
+        }
+        return manager.save(item);
+      },
+    );
+  }
 
-    if (!result.affected) {
-      throw new NotFoundException('Identificación no encontrada');
-    }
+  // la identificación del usuario, bloqueada hasta que termine la transacción. null si no
+  // existe, no es suya o ya la borró.
+  private lockOwn(
+    manager: EntityManager,
+    id: string,
+    userId: string,
+  ): Promise<Identification | null> {
+    return manager.findOne(Identification, {
+      where: { id, userId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
+  // borra una planta con todo lo suyo: fotos, diagnósticos, notas, ubicación y jardín. No se
+  // puede deshacer. Las filas quedan ocultas y vacías, porque el tope diario las cuenta.
+  async remove(id: string, userId: string): Promise<void> {
+    await this.identificationRepository.manager.transaction(async (manager) => {
+      const item = await this.lockOwn(manager, id, userId);
+      if (!item) {
+        throw new NotFoundException('Identificación no encontrada');
+      }
+
+      const own = { identificationId: id, userId };
+      const diagnoses = await manager.find(Diagnosis, { where: own });
+      const photos = [item, ...diagnoses]
+        .map(({ imageFile }) => imageFile)
+        .filter((name) => name !== null);
+
+      await manager.delete(Photo, { name: In(photos), userId });
+      await manager.delete(GardenPlant, own);
+      await manager.update(Diagnosis, own, ERASED_DIAGNOSIS);
+      await manager.update(Identification, { id }, ERASED_IDENTIFICATION);
+      await manager.softDelete(Identification, { id });
+    });
   }
 }
