@@ -83,7 +83,7 @@ npm install
 npx expo start              # y abrirla en el emulador de Android
 ```
 
-La app apunta a `http://10.0.2.2:3002`, que es la dirección con la que el emulador de Android llega a tu PC. Para un celular físico, cambiá `mobile/src/config/constants.ts` por la IP local de tu PC.
+La app apunta a `http://10.0.2.2:3002`, que es la dirección con la que el emulador de Android llega a tu PC. Para un celular físico, creá `mobile/.env.development.local` con `EXPO_PUBLIC_API_URL=http://<IP local de tu PC>:3002`.
 
 Las claves de la IA son gratis y no piden tarjeta:
 

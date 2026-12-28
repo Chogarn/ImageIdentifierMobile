@@ -1,6 +1,12 @@
 import { MD3LightTheme } from 'react-native-paper';
 
-export const API_URL = 'http://10.0.2.2:3002';
+// sale de .env.development (npx expo start) o de .env.production (el APK).
+// Hay que escribir process.env.EXPO_PUBLIC_... tal cual: Expo lo reemplaza al compilar.
+const apiUrl = process.env.EXPO_PUBLIC_API_URL;
+if (!apiUrl) {
+  throw new Error('Falta EXPO_PUBLIC_API_URL en mobile/.env.*');
+}
+export const API_URL = apiUrl;
 
 export const COLORS = {
   primary: '#3B6D11',
