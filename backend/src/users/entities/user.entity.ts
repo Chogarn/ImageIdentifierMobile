@@ -32,6 +32,10 @@ export class User {
   @Column({ type: 'int', default: 0 })
   tokenVersion!: number;
 
+  // sin confirmar no se puede entrar, y la cuenta se borra a los 7 días (AuthService.register).
+  @Column({ default: false })
+  emailVerified!: boolean;
+
   @CreateDateColumn()
   createdAt!: Date;
 }

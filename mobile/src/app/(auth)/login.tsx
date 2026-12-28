@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text, Snackbar } from 'react-native-paper';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
+import { ApiError } from '../../services/api';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { COLORS } from '../../config/constants';
 
 export default function LoginScreen() {
-  const { login, accountDeleted } = useAuth();
+  const { login, resendCode, accountDeleted } = useAuth();
+  const router = useRouter();
   const [deletedNotice, setDeletedNotice] = useState(accountDeleted);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,7 +21,7 @@ export default function LoginScreen() {
   const handleSubmit = async () => {
     setError('');
     if (!email.trim() || !password.trim()) {
-      setError('Completa todos los campos');
+      setError('Completá todos los campos');
       setSnackVisible(true);
       return;
     }
@@ -28,6 +30,13 @@ export default function LoginScreen() {
     try {
       await login(email.trim(), password);
     } catch (err) {
+      // la cuenta existe pero falta confirmar el correo: se manda otro código. Si no se
+      // puede (ej: se mandó uno hace menos de un minuto), sirve el que ya tiene.
+      if (err instanceof ApiError && err.status === 403) {
+        await resendCode(email.trim()).catch(() => {});
+        router.push('/(auth)/verify-email');
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Error al iniciar sesión');
       setSnackVisible(true);
     } finally {
@@ -69,6 +78,16 @@ export default function LoginScreen() {
             secureTextEntry
           />
 
+          <Link
+            href={{
+              pathname: '/(auth)/forgot-password',
+              params: { email: email.trim() },
+            }}
+            asChild
+          >
+            <Text style={styles.forgot}>¿Olvidaste tu contraseña?</Text>
+          </Link>
+
           <Button
             onPress={handleSubmit}
             loading={loading}
@@ -78,9 +97,9 @@ export default function LoginScreen() {
           </Button>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>¿No tienes cuenta? </Text>
+            <Text style={styles.footerText}>¿No tenés cuenta? </Text>
             <Link href="/(auth)/register" asChild>
-              <Text style={styles.link}>Regístrate</Text>
+              <Text style={styles.link}>Registrate</Text>
             </Link>
           </View>
         </View>
@@ -157,6 +176,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.primary,
+  },
+  forgot: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.primary,
+    alignSelf: 'flex-end',
+    paddingVertical: 4,
   },
   snackbar: {
     backgroundColor: COLORS.error,

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text, Snackbar } from 'react-native-paper';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { COLORS } from '../../config/constants';
 
 export default function RegisterScreen() {
-  const { register, login } = useAuth();
+  const { register } = useAuth();
+  const router = useRouter();
   const [form, setForm] = useState({
     nombre: '',
     apellido: '',
@@ -36,7 +37,7 @@ export default function RegisterScreen() {
       !form.email.trim() ||
       !form.password.trim()
     ) {
-      setError('Completa todos los campos obligatorios');
+      setError('Completá todos los campos obligatorios');
       setSnackVisible(true);
       return;
     }
@@ -57,20 +58,13 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       const { confirmPassword, ...data } = form;
-      const email = data.email.trim();
       await register({
         ...data,
-        email,
+        email: data.email.trim(),
         telefono: data.telefono.trim() || undefined,
       });
 
-      // con la cuenta creada, entra directo: el layout raíz lleva a Inicio.
-      try {
-        await login(email, data.password);
-      } catch {
-        setError('Tu cuenta se creó, pero no pudimos entrar. Iniciá sesión.');
-        setSnackVisible(true);
-      }
+      router.push('/(auth)/verify-email');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al registrar');
       setSnackVisible(true);
@@ -91,7 +85,7 @@ export default function RegisterScreen() {
         <View style={styles.header}>
           <Text style={styles.logo}>🌿</Text>
           <Text style={styles.title}>Plant Identifier</Text>
-          <Text style={styles.subtitle}>Crea tu cuenta</Text>
+          <Text style={styles.subtitle}>Creá tu cuenta</Text>
         </View>
 
         <View style={styles.form}>
@@ -159,9 +153,9 @@ export default function RegisterScreen() {
           </Button>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>¿Ya tienes cuenta? </Text>
+            <Text style={styles.footerText}>¿Ya tenés cuenta? </Text>
             <Link href="/(auth)/login" asChild>
-              <Text style={styles.link}>Inicia sesión</Text>
+              <Text style={styles.link}>Iniciá sesión</Text>
             </Link>
           </View>
         </View>

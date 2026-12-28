@@ -11,6 +11,8 @@ Expo SDK 57 · React Native 0.86 · Expo Router (rutas por archivos) · TypeScri
 ```
 src/app/
 ├── (auth)/login, register     Login y registro
+├── (auth)/verify-email        Código de 6 números para confirmar el correo
+├── (auth)/forgot-password, reset-password   Recuperar la contraseña
 ├── (tabs)/
 │   ├── index                  Inicio: saludo e identificaciones recientes
 │   ├── health                 Salud: tus plantas y acceso a diagnosticarlas

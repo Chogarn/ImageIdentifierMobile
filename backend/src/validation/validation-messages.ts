@@ -13,6 +13,7 @@ const LABELS: Record<string, string> = {
   password: 'la contraseña',
   actual: 'la contraseña actual',
   nueva: 'la contraseña nueva',
+  codigo: 'el código',
   apodo: 'el apodo',
   notas: 'las notas',
   intervalDays: 'los días entre riegos',
@@ -30,6 +31,8 @@ type Translate = (label: string, limit: string) => string;
 const RULES: [rule: string, translate: Translate][] = [
   ['isNotEmpty', (label) => `Falta ${label}`],
   ['isEmail', () => 'El email no es válido, revisá que esté bien escrito'],
+  // la única regla de este tipo es la del código que llega por correo.
+  ['matches', () => 'El código tiene 6 números'],
   ['minLength', (label, n) => `Mínimo ${n} caracteres en ${label}`],
   ['maxLength', (label, n) => `Máximo ${n} caracteres en ${label}`],
   ['min', (label, n) => `El mínimo para ${label} es ${n}`],

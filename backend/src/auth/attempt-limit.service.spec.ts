@@ -45,6 +45,19 @@ describe('AttemptLimitService', () => {
     expect(attempts.delete).toHaveBeenCalledTimes(1);
   });
 
+  it('dice cuánto esperar en minutos u horas', async () => {
+    const waiting = async (limit: (typeof limits)[number]) => {
+      attempts.countBy.mockResolvedValueOnce(limit.max + 1);
+      const error = await service.take([limit]).catch((e: unknown) => e);
+      return (error as HttpException).message;
+    };
+    const mails = attemptLimits.mails('reset', 'ana@x.com', '1.2.3.4');
+
+    expect(await waiting(mails[0])).toContain('Esperá 1 minuto y');
+    expect(await waiting(mails[1])).toContain('Esperá 24 horas y');
+    expect(await waiting(mails[2])).toContain('Esperá 60 minutos y');
+  });
+
   it('no guarda el email ni la IP legibles', async () => {
     attempts.countBy.mockResolvedValue(1);
 

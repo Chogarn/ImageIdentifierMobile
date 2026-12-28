@@ -16,6 +16,11 @@ import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
+import {
+  EmailDto,
+  ResetPasswordDto,
+  VerifyEmailDto,
+} from './dto/email-code.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from './auth-user';
 
@@ -27,14 +32,43 @@ export class AuthController {
 
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('register')
-  register(@Body() registerDto: RegisterDto, @Ip() ip: string) {
-    return this.authService.register(registerDto, ip);
+  @HttpCode(204)
+  async register(@Body() registerDto: RegisterDto, @Ip() ip: string) {
+    await this.authService.register(registerDto, ip);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('login')
   login(@Body() loginDto: LoginDto, @Ip() ip: string) {
     return this.authService.login(loginDto, ip);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Post('verify-email')
+  @HttpCode(200)
+  verifyEmail(@Body() dto: VerifyEmailDto, @Ip() ip: string) {
+    return this.authService.verifyEmail(dto, ip);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('resend-code')
+  @HttpCode(204)
+  async resendCode(@Body() { email }: EmailDto, @Ip() ip: string) {
+    await this.authService.resendCode(email, ip);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('forgot-password')
+  @HttpCode(204)
+  async forgotPassword(@Body() { email }: EmailDto, @Ip() ip: string) {
+    await this.authService.forgotPassword(email, ip);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Post('reset-password')
+  @HttpCode(200)
+  resetPassword(@Body() dto: ResetPasswordDto, @Ip() ip: string) {
+    return this.authService.resetPassword(dto, ip);
   }
 
   @UseGuards(JwtAuthGuard)

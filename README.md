@@ -30,7 +30,7 @@ Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS**
 - **Diagnóstico de plantas**: con una segunda foto de la parte afectada, devuelve el problema, la causa probable, el tratamiento y la urgencia. Queda guardado en la ficha.
 - **Colección personal** con filtros (todas / favoritas / mi jardín / tóxicas) y las fotos originales, como lista o en un **mapa** (OpenStreetMap): cada identificación guarda dónde la hiciste si le das permiso de ubicación a la app.
 - **Mi jardín**: marcás las plantas que tenés en casa y la app te recuerda regarlas con notificaciones locales. La frecuencia de riego sugerida viene con la ficha.
-- **Cuentas de usuario** con JWT. Cada usuario ve solo lo suyo, edita su perfil, cambia la contraseña y puede borrar la cuenta con todos sus datos y fotos.
+- **Cuentas de usuario** con JWT. El correo se confirma con un código de 6 números, y con otro se recupera la contraseña. Cada usuario ve solo lo suyo, edita su perfil, cambia la contraseña y puede borrar la cuenta con todos sus datos y fotos.
 
 ## Arquitectura
 

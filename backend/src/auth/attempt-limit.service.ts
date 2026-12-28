@@ -7,6 +7,11 @@ import { In, MoreThan, Repository } from 'typeorm';
 import { AuthAttempt } from './entities/auth-attempt.entity';
 
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+// para qué es el correo: cada uso tiene sus propios topes, así llenar uno no traba el otro.
+export type MailKind = 'signup' | 'reset';
 
 export interface AttemptLimit {
   key: string;
@@ -29,8 +34,29 @@ export const attemptLimits = {
   registerIp: (ip: string): AttemptLimit => ({
     key: `register:ip:${normalizeIp(ip)}`,
     max: 10,
-    windowMs: 60 * MINUTE,
+    windowMs: HOUR,
   }),
+  // probar códigos de los que llegan por correo.
+  codeIp: (ip: string): AttemptLimit => ({
+    key: `code:ip:${normalizeIp(ip)}`,
+    max: 30,
+    windowMs: 15 * MINUTE,
+  }),
+  // los correos que se mandan. El total deja margen bajo los 500 por día de Gmail.
+  mails: (kind: MailKind, email: string, ip: string): AttemptLimit[] => [
+    {
+      key: `mail:${kind}:wait:${email.toLowerCase()}`,
+      max: 1,
+      windowMs: MINUTE,
+    },
+    {
+      key: `mail:${kind}:email:${email.toLowerCase()}`,
+      max: 8,
+      windowMs: DAY,
+    },
+    { key: `mail:${kind}:ip:${normalizeIp(ip)}`, max: 15, windowMs: HOUR },
+    { key: `mail:${kind}:total`, max: 200, windowMs: DAY },
+  ],
   // cambiar la contraseña y borrar la cuenta comparten el tope: las dos piden la actual.
   currentPassword: (userId: string): AttemptLimit => ({
     key: `password:user:${userId}`,
@@ -40,7 +66,12 @@ export const attemptLimits = {
 };
 
 // ninguna ventana dura más que esto: las filas más viejas ya no cuentan para nada.
-const KEEP_MS = 60 * MINUTE;
+const KEEP_MS = DAY;
+
+function waitText(ms: number): string {
+  if (ms === MINUTE) return '1 minuto';
+  return ms > HOUR ? `${ms / HOUR} horas` : `${ms / MINUTE} minutos`;
+}
 
 // la cuenta va en Postgres y no en memoria porque en Vercel puede haber varias copias del
 // backend, y cada una tendría la suya.
@@ -75,10 +106,9 @@ export class AttemptLimitService {
     if (exceeded.length > 0) {
       // los rechazados no cuentan: si no, insistir alargaría el bloqueo para siempre.
       await this.release(ids);
-      const minutes =
-        Math.max(...exceeded.map(({ windowMs }) => windowMs)) / MINUTE;
+      const wait = Math.max(...exceeded.map(({ windowMs }) => windowMs));
       throw new HttpException(
-        `Demasiados intentos. Esperá ${minutes} minutos y reintentá.`,
+        `Demasiados intentos. Esperá ${waitText(wait)} y reintentá.`,
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }

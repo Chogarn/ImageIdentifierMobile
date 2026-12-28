@@ -79,7 +79,7 @@ export async function apiClient<T = unknown>(
       await removeToken();
       onSessionExpired?.();
     }
-    throw new ApiError('Sesión expirada. Inicia sesión de nuevo.', 401);
+    throw new ApiError('Sesión expirada. Iniciá sesión de nuevo.', 401);
   }
 
   // el DELETE responde 204 sin cuerpo.

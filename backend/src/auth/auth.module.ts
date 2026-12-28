@@ -6,14 +6,17 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { AttemptLimitService } from './attempt-limit.service';
+import { EmailCodeService } from './email-code.service';
 import { AuthAttempt } from './entities/auth-attempt.entity';
+import { EmailCode } from './entities/email-code.entity';
+import { MailService } from '../mail/mail.service';
 import { IdentificationModule } from '../identification/identification.module';
 import { UsersModule } from '../users/users.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AuthAttempt]),
+    TypeOrmModule.forFeature([AuthAttempt, EmailCode]),
     UsersModule,
     IdentificationModule,
     PassportModule,
@@ -28,6 +31,12 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AttemptLimitService, JwtStrategy],
+  providers: [
+    AuthService,
+    AttemptLimitService,
+    EmailCodeService,
+    MailService,
+    JwtStrategy,
+  ],
 })
 export class AuthModule {}

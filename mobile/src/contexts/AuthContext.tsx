@@ -5,6 +5,7 @@ import {
   useEffect,
   useCallback,
   useRef,
+  useState,
   type ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
@@ -40,10 +41,22 @@ type AuthAction =
   | { type: 'LOGOUT'; accountDeleted?: boolean }
   | { type: 'SET_LOADING'; payload: boolean };
 
+// el alta que falta confirmar. Va en memoria: la contraseña no se guarda en el teléfono.
+interface PendingSignup {
+  email: string;
+  password: string;
+}
+
 interface AuthContextType extends AuthState {
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
+  // con esto cargado, la pantalla del código sabe qué cuenta confirmar.
+  pendingSignup: PendingSignup | null;
+  verifyEmail: (codigo: string) => Promise<void>;
+  resendCode: (email: string) => Promise<void>;
+  forgotPassword: (email: string) => Promise<void>;
+  resetPassword: (email: string, codigo: string, nueva: string) => Promise<void>;
   logout: () => void;
   changePassword: (actual: string, nueva: string) => Promise<void>;
   deleteAccount: (password: string) => Promise<void>;
@@ -112,11 +125,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accountDeleted: false,
   });
 
+  const [pendingSignup, setPendingSignup] = useState<PendingSignup | null>(
+    null,
+  );
   const renewedAt = useRef(0);
 
   const startSession = useCallback(async (data: LoginResponse) => {
     await setToken(data.access_token);
     renewedAt.current = Date.now();
+    setPendingSignup(null);
     dispatch({
       type: 'SET_AUTH',
       payload: { user: data.user, token: data.access_token },
@@ -191,11 +208,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (email: string, password: string) => {
-    const data = await apiClient<LoginResponse>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-    await startSession(data);
+    try {
+      const data = await apiClient<LoginResponse>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+      await startSession(data);
+    } catch (err) {
+      // 403 = la contraseña está bien, pero falta confirmar el correo.
+      if (err instanceof ApiError && err.status === 403) {
+        setPendingSignup({ email, password });
+      }
+      throw err;
+    }
   };
 
   // el backend cierra las demás sesiones; esta sigue con el token nuevo que devuelve.
@@ -212,6 +237,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify(regData),
     });
+    setPendingSignup({ email: regData.email, password: regData.password });
+  };
+
+  const verifyEmail = async (codigo: string) => {
+    const data = await apiClient<LoginResponse>('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ ...pendingSignup, codigo }),
+    });
+    await startSession(data);
+  };
+
+  const resendCode = async (email: string) => {
+    await apiClient('/auth/resend-code', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  };
+
+  const forgotPassword = async (email: string) => {
+    await apiClient('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  };
+
+  const resetPassword = async (email: string, codigo: string, nueva: string) => {
+    const data = await apiClient<LoginResponse>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, codigo, nueva }),
+    });
+    await startSession(data);
   };
 
   const logout = async () => {
@@ -237,6 +293,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!state.user,
         login,
         register,
+        pendingSignup,
+        verifyEmail,
+        resendCode,
+        forgotPassword,
+        resetPassword,
         logout,
         setUser,
         changePassword,

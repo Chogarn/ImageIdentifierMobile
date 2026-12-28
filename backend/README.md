@@ -11,7 +11,11 @@ NestJS 11 · TypeORM · PostgreSQL 16 (Docker) · JWT (Passport) · bcrypt · `@
 | Método | Ruta | Auth | Qué hace |
 |---|---|---|---|
 | POST | `/auth/register` | — | Crea un usuario (contraseña de 8 a 72 caracteres, con bcrypt) |
-| POST | `/auth/login` | — | Devuelve un JWT |
+| POST | `/auth/login` | — | Devuelve un JWT (403 si falta confirmar el correo) |
+| POST | `/auth/verify-email` | — | Confirma el correo con el código y devuelve un JWT |
+| POST | `/auth/resend-code` | — | Manda otro código para confirmar el correo |
+| POST | `/auth/forgot-password` | — | Manda un código para recuperar la contraseña |
+| POST | `/auth/reset-password` | — | Cambia la contraseña con el código y devuelve un JWT |
 | GET | `/auth/profile` | JWT | Datos del usuario logueado |
 | PATCH | `/auth/profile` | JWT | Cambia nombre, apellido o teléfono |
 | POST | `/auth/password` | JWT | Cambia la contraseña y cierra las demás sesiones |
