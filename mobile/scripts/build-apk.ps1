@@ -16,12 +16,25 @@ $unsigned = "$work\android\app\build\outputs\apk\release\app-release.apk"
 
 function Assert-Ok($step) { if ($LASTEXITCODE -ne 0) { throw "Fallo: $step" } }
 
+# Gradle queda abierto de fondo despues de compilar y bloquea archivos de C:\pi: la vez
+# siguiente, npm no los puede borrar (EBUSY). Cierra Gradle, el Kotlin que abrio y las firmas
+# a medio hacer de C:\pi; ningun otro Java.
+function Stop-OldBuild {
+  $java = @(Get-CimInstance Win32_Process -Filter "Name='java.exe'")
+  $gradle = @($java | Where-Object { $_.CommandLine -like '*GradleDaemon*' } | ForEach-Object { $_.ProcessId })
+  $old = @($java | Where-Object { $gradle -contains $_.ParentProcessId -or $_.CommandLine -like "*$work\*" })
+  if ($gradle -and (Test-Path "$work\android\gradlew.bat")) { & "$work\android\gradlew.bat" --stop | Out-Null }
+  $old | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  if ($gradle) { Wait-Process -Id $gradle -Timeout 20 -ErrorAction SilentlyContinue }
+}
+
 $jdk = Get-ChildItem "$HOME\.jdks" -Directory -Filter 'jdk-17*' | Select-Object -Last 1
 if (-not $jdk) { throw "Falta Java 17 en $HOME\.jdks" }
 $env:JAVA_HOME = $jdk.FullName
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 if (-not $SignOnly) {
+  Stop-OldBuild
   # solo se borra C:\pi si la creo este script.
   if ((Test-Path $work) -and -not (Test-Path "$work\.build-apk")) { throw "$work ya existe y no es de este script" }
   New-Item -ItemType Directory -Force $work | Out-Null
@@ -35,7 +48,7 @@ if (-not $SignOnly) {
     npx expo prebuild --platform android --no-install --clean; Assert-Ok 'expo prebuild'
     Set-Location android
     .\gradlew.bat app:assembleRelease "-PreactNativeArchitectures=$Abis" --console=plain; Assert-Ok 'gradle'
-  } finally { Pop-Location }
+  } finally { Pop-Location; Stop-OldBuild }
 }
 
 if ($SkipSign) { Write-Host "APK de prueba (sin tu firma): $unsigned"; exit 0 }
