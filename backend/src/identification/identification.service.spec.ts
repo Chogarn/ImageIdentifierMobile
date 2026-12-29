@@ -1,13 +1,17 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  HttpException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { In } from 'typeorm';
+import { AiUsageService } from './ai-usage.service';
 import { IdentificationService } from './identification.service';
 import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
 import { Correction } from './entities/correction.entity';
-import { DeletedAccountUsage } from './entities/deleted-account-usage.entity';
 import { Photo } from './entities/photo.entity';
 import { User } from '../users/entities/user.entity';
 import { GardenPlant } from '../garden/entities/garden-plant.entity';
@@ -19,7 +23,6 @@ describe('IdentificationService', () => {
   const repository = {
     create: jest.fn(),
     findOne: jest.fn(),
-    count: jest.fn(),
     manager: { transaction: jest.fn() },
   };
   // el manager de las transacciones que bloquean la planta antes de escribir.
@@ -32,24 +35,21 @@ describe('IdentificationService', () => {
     delete: jest.fn(),
     softDelete: jest.fn(),
   };
-  const config = { get: jest.fn() };
+  const aiUsage = { take: jest.fn(), markFailed: jest.fn() };
+  const noQuota = new HttpException('sin cupo', 429);
   const diagnosisRepository = {
     create: jest.fn(),
     manager: repository.manager,
-    count: jest.fn(),
     find: jest.fn(),
     findOne: jest.fn(),
     createQueryBuilder: jest.fn(),
   };
   const correctionRepository = {
-    count: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
   };
-  const deletedAccountUsageRepository = { count: jest.fn() };
   const photoRepository = { findOne: jest.fn() };
   const ai = {
-    dailyLimit: 800,
     rpmLimit: 8,
     identify: jest.fn(),
     diagnose: jest.fn(),
@@ -58,8 +58,8 @@ describe('IdentificationService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
-    ai.dailyLimit = 800;
-    deletedAccountUsageRepository.count.mockResolvedValue(0);
+    aiUsage.take.mockResolvedValue('uso-1');
+    aiUsage.markFailed.mockResolvedValue(undefined);
     repository.manager.transaction.mockImplementation(
       (run: (m: typeof manager) => Promise<unknown>) => run(manager),
     );
@@ -79,12 +79,8 @@ describe('IdentificationService', () => {
           provide: getRepositoryToken(Correction),
           useValue: correctionRepository,
         },
-        {
-          provide: getRepositoryToken(DeletedAccountUsage),
-          useValue: deletedAccountUsageRepository,
-        },
         { provide: getRepositoryToken(Photo), useValue: photoRepository },
-        { provide: ConfigService, useValue: config },
+        { provide: AiUsageService, useValue: aiUsage },
       ],
     }).compile();
 
@@ -96,29 +92,13 @@ describe('IdentificationService', () => {
   });
 
   describe('deleteUserAndData', () => {
-    it('guarda el uso de la IA antes de borrar, y solo lo de ese usuario', async () => {
-      const steps: string[] = [];
-      const manager = {
-        findOne: jest.fn(),
-        query: jest.fn(() => Promise.resolve(steps.push('uso'))),
-        delete: jest.fn((entity: { name: string }) =>
-          Promise.resolve(steps.push(entity.name)),
-        ),
-      };
-      repository.manager.transaction.mockImplementation(
-        (run: (m: typeof manager) => Promise<unknown>) => run(manager),
-      );
-
+    it('borra las correcciones y la cuenta, solo de ese usuario', async () => {
       await service.deleteUserAndData('user-1');
 
-      expect(steps).toEqual(['uso', 'Correction', 'User']);
-      expect(manager.query).toHaveBeenCalledWith(expect.any(String), [
-        'user-1',
+      expect(manager.delete.mock.calls).toEqual([
+        [Correction, { userId: 'user-1' }],
+        [User, { id: 'user-1' }],
       ]);
-      expect(manager.delete).toHaveBeenCalledWith(Correction, {
-        userId: 'user-1',
-      });
-      expect(manager.delete).toHaveBeenCalledWith(User, { id: 'user-1' });
     });
   });
 
@@ -126,9 +106,6 @@ describe('IdentificationService', () => {
     const image = Buffer.from('foto');
 
     beforeEach(() => {
-      repository.count.mockResolvedValue(0);
-      diagnosisRepository.count.mockResolvedValue(0);
-      correctionRepository.count.mockResolvedValue(0);
       repository.create.mockImplementation((item: unknown) => item);
       repository.manager.transaction.mockImplementation(
         (run: (m: unknown) => Promise<unknown>) =>
@@ -157,28 +134,39 @@ describe('IdentificationService', () => {
       });
     });
 
-    it.each([
-      ['el de siempre', undefined, 40],
-      ['el configurado', '10', 10],
-    ])('respeta el tope por persona (%s)', async (_, value, limit) => {
-      config.get.mockReturnValue(value);
-      // esta persona ya usó todo lo suyo; el tope general está lejos.
-      repository.count.mockImplementation(
-        ({ where }: { where: { userId?: string } }) =>
-          Promise.resolve(
-            { 'user-1': limit, 'user-2': 0 }[where.userId ?? ''] ?? 50,
-          ),
-      );
-      ai.identify.mockResolvedValue({ tipo: 'desconocido' });
+    it('anota la consulta antes de llamar a la IA', async () => {
+      ai.identify.mockImplementation(() => {
+        expect(aiUsage.take).toHaveBeenCalledWith('user-1');
+        return Promise.resolve({ tipo: 'desconocido' });
+      });
+
+      await service.identify(image, 'image/jpeg', 'user-1');
+
+      expect(ai.identify).toHaveBeenCalled();
+      expect(aiUsage.markFailed).not.toHaveBeenCalled();
+    });
+
+    it('sin cupo no llama a la IA ni ocupa lugar en el tope por minuto', async () => {
+      aiUsage.take.mockRejectedValue(noQuota);
+
+      for (let i = 0; i <= ai.rpmLimit; i++) {
+        await expect(
+          service.identify(image, 'image/jpeg', 'user-1'),
+        ).rejects.toBe(noQuota);
+      }
+      expect(ai.identify).not.toHaveBeenCalled();
+      expect(aiUsage.markFailed).not.toHaveBeenCalled();
+    });
+
+    it('si la IA falla, marca la consulta y da el error de la IA', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      ai.identify.mockRejectedValue(new Error('caída'));
+      aiUsage.markFailed.mockRejectedValue(new Error('base caída'));
 
       await expect(
         service.identify(image, 'image/jpeg', 'user-1'),
-      ).rejects.toThrow(`tus ${limit} consultas`);
-      expect(ai.identify).not.toHaveBeenCalled();
-
-      await expect(
-        service.identify(image, 'image/jpeg', 'user-2'),
-      ).resolves.toBeDefined();
+      ).rejects.toBeInstanceOf(BadGatewayException);
+      expect(aiUsage.markFailed).toHaveBeenCalledWith('uso-1');
     });
 
     it('respeta el tope por minuto de la IA', async () => {
@@ -269,7 +257,6 @@ describe('IdentificationService', () => {
           longitude: null,
         }),
       );
-      // la fila queda: el tope diario la cuenta.
       expect(manager.softDelete).toHaveBeenCalledWith(Identification, {
         id: 'id-1',
       });
@@ -301,11 +288,8 @@ describe('IdentificationService', () => {
       expect(manager.save).not.toHaveBeenCalled();
     });
 
-    it('su diagnóstico cuenta para el tope, pero sin foto ni textos', async () => {
+    it('su diagnóstico se guarda sin foto ni textos', async () => {
       repository.findOne.mockResolvedValue({ id: 'id-1', tipo: 'planta' });
-      repository.count.mockResolvedValue(0);
-      diagnosisRepository.count.mockResolvedValue(0);
-      correctionRepository.count.mockResolvedValue(0);
       diagnosisRepository.create.mockImplementation((item: unknown) => item);
       ai.diagnose.mockResolvedValue({ estado: 'problema', causa: 'Hongos' });
       manager.findOne.mockResolvedValue(null);
@@ -378,21 +362,16 @@ describe('IdentificationService', () => {
         service.diagnose('id-1', image, 'image/jpeg', 'user-1'),
       ).rejects.toBeInstanceOf(BadRequestException);
       // no llegó a contar el cupo ni a llamar a la IA.
-      expect(diagnosisRepository.count).not.toHaveBeenCalled();
+      expect(aiUsage.take).not.toHaveBeenCalled();
     });
 
-    it('el tope diario suma identificaciones, diagnósticos y correcciones', async () => {
+    it('sin cupo no llama a la IA', async () => {
       repository.findOne.mockResolvedValue({ id: 'id-1', tipo: 'planta' });
-      ai.dailyLimit = 10;
-      repository.count.mockResolvedValue(5);
-      diagnosisRepository.count.mockResolvedValue(3);
-      correctionRepository.count.mockResolvedValue(1);
-      deletedAccountUsageRepository.count.mockResolvedValue(1);
+      aiUsage.take.mockRejectedValue(noQuota);
 
-      // 5 + 3 + 2 = 10 llega al tope: corta antes de llamar a la IA.
       await expect(
         service.diagnose('id-1', image, 'image/jpeg', 'user-1'),
-      ).rejects.toThrow('límite diario');
+      ).rejects.toBe(noQuota);
       expect(ai.diagnose).not.toHaveBeenCalled();
     });
   });
@@ -442,10 +421,10 @@ describe('IdentificationService', () => {
       ]);
       // no gastó cupo.
       expect(correctionRepository.save).not.toHaveBeenCalled();
-      expect(repository.count).not.toHaveBeenCalled();
+      expect(aiUsage.take).not.toHaveBeenCalled();
     });
 
-    it('respeta el tope diario antes de pedir una ficha nueva', async () => {
+    it('sin cupo no pide una ficha nueva', async () => {
       repository.findOne.mockResolvedValue({
         ...base,
         alternativas: [
@@ -457,14 +436,12 @@ describe('IdentificationService', () => {
           },
         ],
       });
-      ai.dailyLimit = 1;
-      repository.count.mockResolvedValue(1);
-      diagnosisRepository.count.mockResolvedValue(0);
-      correctionRepository.count.mockResolvedValue(0);
+      aiUsage.take.mockRejectedValue(noQuota);
 
-      await expect(
-        service.chooseAlternative('id-1', 0, 'user-1'),
-      ).rejects.toThrow('límite diario');
+      await expect(service.chooseAlternative('id-1', 0, 'user-1')).rejects.toBe(
+        noQuota,
+      );
+      expect(ai.describe).not.toHaveBeenCalled();
       expect(manager.save).not.toHaveBeenCalled();
     });
 

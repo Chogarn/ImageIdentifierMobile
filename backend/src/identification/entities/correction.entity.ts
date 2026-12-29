@@ -6,8 +6,7 @@ import {
 } from 'typeorm';
 
 // cada vez que el usuario elige otra especie de las alternativas y hubo que pedirle
-// la ficha a la IA, se guarda una fila acá. El tope diario cuenta estas filas junto
-// con identificaciones y diagnósticos. No hay endpoint para borrarlas (no devuelve cupo).
+// la ficha a la IA, se guarda una fila acá. Los topes no las miran: cuentan ai_usage.
 @Entity('corrections')
 export class Correction {
   @PrimaryGeneratedColumn('uuid')

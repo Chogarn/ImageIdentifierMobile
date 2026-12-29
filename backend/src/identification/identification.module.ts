@@ -2,11 +2,12 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IdentificationService } from './identification.service';
+import { AiUsageService } from './ai-usage.service';
 import { IdentificationController } from './identification.controller';
 import { Identification } from './entities/identification.entity';
 import { Diagnosis } from './entities/diagnosis.entity';
 import { Correction } from './entities/correction.entity';
-import { DeletedAccountUsage } from './entities/deleted-account-usage.entity';
+import { AiUsage } from './entities/ai-usage.entity';
 import { Photo } from './entities/photo.entity';
 import { SpeciesAi } from './ai/species-ai';
 import { GeminiAi } from './ai/gemini-ai';
@@ -29,13 +30,14 @@ export function createSpeciesAi(config: ConfigService): SpeciesAi {
       Identification,
       Diagnosis,
       Correction,
-      DeletedAccountUsage,
+      AiUsage,
       Photo,
     ]),
   ],
   controllers: [IdentificationController],
   providers: [
     IdentificationService,
+    AiUsageService,
     {
       provide: SpeciesAi,
       inject: [ConfigService],

@@ -31,7 +31,7 @@ function connection(env: Env) {
         idleTimeoutMillis: 5_000,
         connectionTimeoutMillis: 15_000,
         // sin UTC_SESSION: la dirección con pool de Neon puede rechazar `options`.
-        // La base tiene que estar en UTC (`SHOW timezone`): de eso depende el tope diario.
+        // La base tiene que estar en UTC (`SHOW timezone`): de eso dependen las fechas.
       },
     };
   }

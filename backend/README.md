@@ -38,8 +38,9 @@ Cada usuario solo puede ver y borrar lo suyo.
 
 Pl@ntNet y Cloudflare se usan en sus planes gratis, y el backend se asegura de no salir de ellos:
 
-- **Tope diario** (`FREE_AI_DAILY_LIMIT`, 300 por defecto): antes de cada llamada se cuentan las identificaciones, los diagnósticos y las correcciones del día, incluidas las de cuentas borradas (`deleted_account_usage`, solo la fecha). Las identificaciones borradas también cuentan (`withDeleted`), así que borrar historial no libera cupo.
-- **Tope por persona** (`USER_AI_DAILY_LIMIT`, 40 por defecto): las mismas filas, solo las de quien consulta.
+- **Tope diario** (`FREE_AI_DAILY_LIMIT`, 300 por defecto): cada consulta se anota en la tabla `ai_usage` **antes** de llamar a la IA, de a una por vez, así varios pedidos juntos no pueden pasarse. Borrar plantas o la cuenta no libera cupo: las consultas de una cuenta borrada quedan sin dueño. El día empieza a la medianoche UTC.
+- **Tope por persona** (`USER_AI_DAILY_LIMIT`, 40 por defecto). Si la IA falla no se le descuenta (hasta 10 fallos por día), pero sí cuenta para el total.
+- **Reserva**: el último tercio del día (100 de 300) queda para quienes hicieron menos de 15 consultas, así unas pocas personas no dejan al resto sin nada.
 - **Tope por minuto** (`FREE_AI_RPM_LIMIT`, 20 por defecto): ventana deslizante en memoria.
 - **Rate limiting** global y más estricto en login, registro, identificación y diagnóstico.
 - Imágenes de 4 MB como máximo, con chequeo de tipo MIME.

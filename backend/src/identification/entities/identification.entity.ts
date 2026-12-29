@@ -96,7 +96,6 @@ export class Identification {
   createdAt!: Date;
 
   // borrado lógico: la fila queda en la base pero oculta del historial.
-  // así el tope diario anti-costo de la IA sigue contando lo ya consumido.
   @DeleteDateColumn()
   deletedAt?: Date;
 }

@@ -51,7 +51,7 @@ mobile/     Expo + React Native                         → ver mobile/README.md
 
 ## Decisiones técnicas
 
-**Costo cero garantizado por código.** Pl@ntNet y Cloudflare se usan en sus planes gratis, y el backend corta *antes* de llamarlos si se acerca al límite: hay un tope diario (cuenta identificaciones, diagnósticos y cambios de especie juntos) y un tope por minuto con ventana deslizante. Los dos quedan con margen debajo de los límites reales de los dos servicios.
+**Costo cero garantizado por código.** Pl@ntNet y Cloudflare se usan en sus planes gratis, y el backend corta *antes* de llamarlos si se acerca al límite: hay un tope diario (cuenta identificaciones, diagnósticos y cambios de especie juntos), uno por persona, una reserva para quienes usaron poco y un tope por minuto con ventana deslizante. Los topes generales quedan con margen debajo de los límites reales de los dos servicios.
 
 **Dos IA, cada una en lo suyo.** Un modelo de lenguaje abierto se equivocaba de especie y daba porcentajes de seguridad que no servían. Por eso la especie, la confianza y las alternativas salen de Pl@ntNet, que se especializa en plantas, y Gemma solo descarta las fotos que no son de una planta y escribe los textos. El backend también puede usar Google Gemini (`AI_PROVIDER=gemini`), pero su plan gratis no se puede ofrecer a usuarios en Europa.
 
