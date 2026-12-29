@@ -11,7 +11,9 @@
 
 App mobile para **identificar plantas con una foto**, usando [Pl@ntNet](https://plantnet.org/) para reconocer la especie y un modelo de IA abierto (Gemma 4) para escribir la ficha. Además de decirte qué es, te da una ficha con cuidados, origen y toxicidad. Y si una planta se ve mal, podés sacarle una foto de cerca para obtener un **diagnóstico de salud** con causa y tratamiento.
 
-Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS** con **PostgreSQL**.
+Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS** con **PostgreSQL**, publicada en Vercel y Neon.
+
+**[Descargala para Android](https://plant-identifier-two-gules.vercel.app)** (gratis, Android 7 o posterior).
 
 ## Capturas
 
@@ -25,7 +27,7 @@ Proyecto full-stack personal: app en **Expo / React Native** y API en **NestJS**
 
 - **Identificación por foto**: con la cámara propia de la app o desde la galería. Pl@ntNet reconoce la especie, y la app muestra nombre común, nombre científico, familia, descripción y qué tan segura está (confianza alta, media o baja). Con confianza baja la ficha dice "Podría ser…", muestra las otras opciones y ofrece probar con otra foto.
 - **¿No es esta?**: junto con la especie principal vienen hasta 2 especies parecidas y cómo distinguirlas. Si elegís otra, pasa a ser la principal y se pide su ficha (si ya estaba pedida, no se vuelve a llamar a la IA).
-- **Ficha de la planta**, escrita por Gemma a partir de la foto y la especie: salud según la foto, origen, cuidados (riego, luz, temperatura) y toxicidad para personas y mascotas.
+- **Ficha de la planta**, escrita por Gemma a partir de la foto y la especie: salud según la foto, origen, cuidados (riego, luz, temperatura) y toxicidad. Solo dice que una planta no es tóxica si está verificada en una lista propia.
 - **Solo plantas**: antes también reconocía animales. Se sacó porque ninguna opción gratis era lo bastante confiable para decir si un animal es peligroso.
 - **Diagnóstico de plantas**: con una segunda foto de la parte afectada, devuelve el problema, la causa probable, el tratamiento y la urgencia. Queda guardado en la ficha.
 - **Colección personal** con filtros (todas / favoritas / mi jardín / tóxicas) y las fotos originales, como lista o en un **mapa** (OpenStreetMap): cada identificación guarda dónde la hiciste si le das permiso de ubicación a la app.
@@ -52,6 +54,8 @@ mobile/     Expo + React Native                         → ver mobile/README.md
 **Costo cero garantizado por código.** Pl@ntNet y Cloudflare se usan en sus planes gratis, y el backend corta *antes* de llamarlos si se acerca al límite: hay un tope diario (cuenta identificaciones, diagnósticos y cambios de especie juntos) y un tope por minuto con ventana deslizante. Los dos quedan con margen debajo de los límites reales de los dos servicios.
 
 **Dos IA, cada una en lo suyo.** Un modelo de lenguaje abierto se equivocaba de especie y daba porcentajes de seguridad que no servían. Por eso la especie, la confianza y las alternativas salen de Pl@ntNet, que se especializa en plantas, y Gemma solo descarta las fotos que no son de una planta y escribe los textos. El backend también puede usar Google Gemini (`AI_PROVIDER=gemini`), pero su plan gratis no se puede ofrecer a usuarios en Europa.
+
+**La toxicidad no la decide la IA sola.** De 21 plantas que ASPCA lista como tóxicas para perros o gatos, Gemma dio por seguras 5 (entre ellas, la lavanda). Por eso el backend tiene una lista leída de las páginas de ASPCA que le gana a la IA, y lo que no está en ella nunca figura como "no es tóxica".
 
 **Borrar no devuelve cupo.** Al borrar una planta se eliminan sus fotos, notas y ubicación, pero la fila queda vacía y oculta (`softDelete`), y el conteo diario la incluye. Así no se pueden borrar identificaciones para conseguir más llamadas a la IA. Si alguien borra su cuenta, se elimina todo y quedan solo las fechas de sus llamadas recientes, sin nada que diga de quién fueron.
 

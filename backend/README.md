@@ -10,6 +10,8 @@ NestJS 11 · TypeORM · PostgreSQL 16 (Docker) · JWT (Passport) · bcrypt · `@
 
 | Método | Ruta | Auth | Qué hace |
 |---|---|---|---|
+| GET | `/` | — | Página que explica la app y lleva a la descarga |
+| GET | `/privacidad` | — | Política de privacidad |
 | POST | `/auth/register` | — | Crea un usuario (contraseña de 8 a 72 caracteres, con bcrypt) |
 | POST | `/auth/login` | — | Devuelve un JWT (403 si falta confirmar el correo) |
 | POST | `/auth/verify-email` | — | Confirma el correo con el código y devuelve un JWT |
