@@ -26,6 +26,7 @@ import type { AuthenticatedRequest } from '../auth/auth-user';
 import { IdentifyDto } from './dto/identify.dto';
 import { UpdateIdentificationDto } from './dto/update-identification.dto';
 import type { Photo } from './entities/photo.entity';
+import { withCheckedToxicity } from './toxicity';
 import { detectImageType, type ImageMimeType } from './image-type';
 
 // Vercel corta los pedidos y las respuestas de más de 4,5 MB.
@@ -78,12 +79,13 @@ export class IdentificationController {
       );
     }
 
-    return this.identificationService.identify(
+    const item = await this.identificationService.identify(
       file.buffer,
       mimeType,
       req.user.userId,
       hasLat ? { latitude: body.latitude!, longitude: body.longitude! } : null,
     );
+    return withCheckedToxicity(item);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -92,7 +94,11 @@ export class IdentificationController {
     @Request() req: AuthenticatedRequest,
     @Query('tipo') tipo?: string,
   ) {
-    return this.identificationService.getHistory(req.user.userId, tipo);
+    const items = await this.identificationService.getHistory(
+      req.user.userId,
+      tipo,
+    );
+    return items.map(withCheckedToxicity);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -101,7 +107,9 @@ export class IdentificationController {
     @Param('id', ParseUUIDPipe) id: string,
     @Request() req: AuthenticatedRequest,
   ) {
-    return this.identificationService.getOne(id, req.user.userId);
+    return withCheckedToxicity(
+      await this.identificationService.getOne(id, req.user.userId),
+    );
   }
 
   // devuelve la foto de una identificación. Límite más alto que el global
@@ -153,11 +161,12 @@ export class IdentificationController {
     @Param('index', ParseIntPipe) index: number,
     @Request() req: AuthenticatedRequest,
   ) {
-    return this.identificationService.chooseAlternative(
+    const item = await this.identificationService.chooseAlternative(
       id,
       index,
       req.user.userId,
     );
+    return withCheckedToxicity(item);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -201,7 +210,9 @@ export class IdentificationController {
     @Request() req: AuthenticatedRequest,
     @Body() body: UpdateIdentificationDto,
   ) {
-    return this.identificationService.update(id, req.user.userId, body);
+    return withCheckedToxicity(
+      await this.identificationService.update(id, req.user.userId, body),
+    );
   }
 
   @UseGuards(JwtAuthGuard)
