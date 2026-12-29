@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button } from '../ui/Button';
 import { pickPhoto, preparePhoto } from '../../services/photos';
-import { COLORS } from '../../config/constants';
+import { hasFewLeft, remainingText, renewalTime } from '../../services/aiUsage';
+import { useAiUsage } from '../../hooks/useAiUsage';
+import { COLORS, NOTICE_STYLE } from '../../config/constants';
 
 interface CameraCaptureProps {
   // texto de ayuda arriba (ej: "Encuadrá la planta").
@@ -28,6 +30,7 @@ export function CameraCapture({ hint, onPhoto, onCancel }: CameraCaptureProps) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const aiUsage = useAiUsage();
 
   const takePicture = async () => {
     if (!cameraRef.current || !ready || busy) return;
@@ -117,6 +120,13 @@ export function CameraCapture({ hint, onPhoto, onCancel }: CameraCaptureProps) {
 
       <View style={[styles.controls, { paddingBottom: insets.bottom + 28 }]}>
         {error && <Text style={styles.error}>{error}</Text>}
+        {aiUsage && hasFewLeft(aiUsage) && (
+          <Text style={styles.usage}>
+            {remainingText(aiUsage)}
+            {aiUsage.remaining === 0 &&
+              `. Se renuevan ${renewalTime(aiUsage.renewsAt)}`}
+          </Text>
+        )}
         <View style={styles.controlsRow}>
           <Pressable
             accessibilityRole="button"
@@ -242,6 +252,19 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     textAlign: 'center',
     paddingHorizontal: 24,
+  },
+  usage: {
+    alignSelf: 'center',
+    marginHorizontal: 24,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 16,
+    overflow: 'hidden',
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+    backgroundColor: NOTICE_STYLE.background,
+    color: NOTICE_STYLE.text,
   },
   permission: {
     alignItems: 'center',

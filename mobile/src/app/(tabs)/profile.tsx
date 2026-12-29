@@ -8,9 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EditProfileSheet } from '../../components/profile/EditProfileSheet';
 import { ChangePasswordSheet } from '../../components/profile/ChangePasswordSheet';
 import { DeleteAccountSheet } from '../../components/profile/DeleteAccountSheet';
+import { AiUsageCard } from '../../components/profile/AiUsageCard';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { PrivacyLink } from '../../components/ui/PrivacyLink';
+import { useAiUsage } from '../../hooks/useAiUsage';
 import { COLORS } from '../../config/constants';
 
 interface ProfileFieldProps {
@@ -42,6 +44,7 @@ export default function ProfileScreen() {
   const [sheet, setSheet] = useState<'edit' | 'password' | 'delete' | null>(null);
   const [passwordChanged, setPasswordChanged] = useState(false);
   const insets = useSafeAreaInsets();
+  const aiUsage = useAiUsage();
   const fullName = [user?.nombre, user?.apellido].filter(Boolean).join(' ');
   const initial = (user?.nombre || user?.nombreUsuario || '?')
     .charAt(0)
@@ -78,6 +81,8 @@ export default function ProfileScreen() {
               <Text style={styles.username}>{fullName}</Text>
             )}
           </View>
+
+          {aiUsage && <AiUsageCard usage={aiUsage} />}
 
           <Card style={styles.card}>
             <ProfileField

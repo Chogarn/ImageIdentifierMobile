@@ -62,6 +62,9 @@ export const TOXIC_STYLE = {
 // identificación con confianza baja ("Podría ser…").
 export const UNSURE_STYLE = { background: '#FAEEDA', text: '#633806' };
 
+// avisos sobre las consultas que quedan.
+export const NOTICE_STYLE = { background: '#FAEEDA', text: '#633806' };
+
 // ícono de cada riego en el historial.
 export const WATER_STYLE = { background: '#E6F1FB', text: '#0C447C' };
 

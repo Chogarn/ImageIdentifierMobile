@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { API_URL } from '../config/constants';
+import type { AiLimit } from '../types';
 
 const TOKEN_KEY = 'auth_token';
 
@@ -20,6 +21,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    // solo si se acabaron las consultas a la IA de hoy.
+    public readonly aiLimit?: AiLimit,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -119,7 +122,11 @@ export async function apiClient<T = unknown>(
     if (message === 'Internal server error') {
       throw new ApiError('Algo falló en el servidor. Reintentá en un rato.', response.status);
     }
-    throw new ApiError(message || 'No pudimos completar el pedido.', response.status);
+    throw new ApiError(
+      message || 'No pudimos completar el pedido.',
+      response.status,
+      data?.renewsAt ? { reason: data.reason, renewsAt: data.renewsAt } : undefined,
+    );
   }
 
   return data as T;

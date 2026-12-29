@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { AiError } from './AiError';
 import { apiClient } from '../../services/api';
 import { isUnsure } from '../../services/names';
 import { COLORS, TIPO_STYLE } from '../../config/constants';
@@ -27,7 +28,7 @@ export function AlternativesPicker({ item, onChange }: AlternativesPickerProps) 
   const unsure = isUnsure(item);
   const [open, setOpen] = useState(unsure);
   const [choosing, setChoosing] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const alternativas = item.alternativas ?? [];
   const tipo = TIPO_STYLE[item.tipo] ?? TIPO_STYLE.desconocido;
 
@@ -52,7 +53,7 @@ export function AlternativesPicker({ item, onChange }: AlternativesPickerProps) 
       onChange(updated);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'No pudimos cambiar la especie.',
+        err instanceof Error ? err : new Error('No pudimos cambiar la especie.'),
       );
     } finally {
       setChoosing(null);
@@ -141,7 +142,11 @@ export function AlternativesPicker({ item, onChange }: AlternativesPickerProps) 
         </View>
       )}
 
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && (
+        <View style={styles.error}>
+          <AiError error={error} />
+        </View>
+      )}
     </View>
   );
 }
@@ -222,7 +227,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   error: {
-    color: COLORS.error,
     paddingHorizontal: 14,
     paddingBottom: 12,
   },

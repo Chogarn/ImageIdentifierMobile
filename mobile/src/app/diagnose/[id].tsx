@@ -8,6 +8,7 @@ import { AuthGuard } from '../../components/auth/AuthGuard';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { Button } from '../../components/ui/Button';
 import { DiagnosisCard } from '../../components/identification/DiagnosisCard';
+import { AiError, isDailyLimit } from '../../components/identification/AiError';
 import { CameraCapture } from '../../components/camera/CameraCapture';
 import { pickPhoto, uploadPhoto, type PhotoSource } from '../../services/photos';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,7 +24,7 @@ export default function DiagnoseScreen() {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Diagnosis | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [capturing, setCapturing] = useState(false);
 
   const pickFrom = async (source: PhotoSource) => {
@@ -40,7 +41,7 @@ export default function DiagnoseScreen() {
     const picked = await pickPhoto(source);
     if (!picked) return;
     if ('error' in picked) {
-      setError(picked.error);
+      setError(new Error(picked.error));
       return;
     }
     setImageUri(picked.uri);
@@ -59,7 +60,9 @@ export default function DiagnoseScreen() {
       setResult(data);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'No pudimos diagnosticar la planta.',
+        err instanceof Error
+          ? err
+          : new Error('No pudimos diagnosticar la planta.'),
       );
     } finally {
       setLoading(false);
@@ -160,21 +163,33 @@ export default function DiagnoseScreen() {
                       </View>
                     )}
                   </View>
+                  {error && <AiError error={error} />}
                   <View style={styles.actions}>
-                    <Button
-                      onPress={diagnose}
-                      loading={loading}
-                      disabled={loading}
-                    >
-                      Diagnosticar
-                    </Button>
-                    <Button
-                      mode="text"
-                      onPress={() => setImageUri(null)}
-                      disabled={loading}
-                    >
-                      Elegir otra foto
-                    </Button>
+                    {isDailyLimit(error) ? (
+                      <Button onPress={() => router.dismissTo('/collection')}>
+                        Ir a mi colección
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          onPress={diagnose}
+                          loading={loading}
+                          disabled={loading}
+                        >
+                          Diagnosticar
+                        </Button>
+                        <Button
+                          mode="text"
+                          onPress={() => {
+                            setImageUri(null);
+                            setError(null);
+                          }}
+                          disabled={loading}
+                        >
+                          Elegir otra foto
+                        </Button>
+                      </>
+                    )}
                     <Button
                       mode="text"
                       onPress={() => router.back()}
@@ -188,7 +203,7 @@ export default function DiagnoseScreen() {
             </>
           )}
 
-          {error && <Text style={styles.error}>{error}</Text>}
+          {error && !imageUri && <AiError error={error} />}
         </ScrollView>
       </View>
     </AuthGuard>
@@ -305,9 +320,5 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: 8,
-  },
-  error: {
-    color: COLORS.error,
-    textAlign: 'center',
   },
 });

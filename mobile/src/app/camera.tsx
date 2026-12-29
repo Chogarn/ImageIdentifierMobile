@@ -8,6 +8,7 @@ import { AuthGuard } from '../components/auth/AuthGuard';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { Button } from '../components/ui/Button';
 import { IdentificationResult } from '../components/identification/IdentificationResult';
+import { AiError, isDailyLimit } from '../components/identification/AiError';
 import { CameraCapture } from '../components/camera/CameraCapture';
 import { pickPhoto, uploadPhoto, type PhotoSource } from '../services/photos';
 import { isUnsure } from '../services/names';
@@ -28,7 +29,7 @@ export default function CameraScreen() {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Identification | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   const reset = () => {
     setImageUri(null);
@@ -56,7 +57,7 @@ export default function CameraScreen() {
   // muestra la foto elegida (o el error); false si el usuario cerró la galería sin elegir.
   const showPicked = (picked: Awaited<ReturnType<typeof pickPhoto>>) => {
     if (!picked) return false;
-    if ('error' in picked) setError(picked.error);
+    if ('error' in picked) setError(new Error(picked.error));
     else setImageUri(picked.uri);
     return true;
   };
@@ -96,7 +97,7 @@ export default function CameraScreen() {
       setResult(data);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Error al identificar la imagen',
+        err instanceof Error ? err : new Error('Error al identificar la imagen'),
       );
     } finally {
       setLoading(false);
@@ -200,14 +201,32 @@ export default function CameraScreen() {
             </View>
           )}
 
+          {error && <AiError error={error} />}
+
           {imageUri && (
             <View style={styles.actions}>
-              <Button onPress={identify} loading={loading} disabled={loading}>
-                Identificar
-              </Button>
-              <Button mode="text" onPress={startCapture} disabled={loading}>
-                Sacar otra foto
-              </Button>
+              {isDailyLimit(error) ? (
+                <Button onPress={() => router.dismissTo('/collection')}>
+                  Ir a mi colección
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    onPress={identify}
+                    loading={loading}
+                    disabled={loading}
+                  >
+                    Identificar
+                  </Button>
+                  <Button
+                    mode="text"
+                    onPress={startCapture}
+                    disabled={loading}
+                  >
+                    Sacar otra foto
+                  </Button>
+                </>
+              )}
               <Button
                 mode="text"
                 onPress={() => router.back()}
@@ -217,8 +236,6 @@ export default function CameraScreen() {
               </Button>
             </View>
           )}
-
-          {error && <Text style={styles.error}>{error}</Text>}
         </ScrollView>
       </View>
     </AuthGuard>
@@ -329,9 +346,5 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: 8,
-  },
-  error: {
-    color: COLORS.error,
-    textAlign: 'center',
   },
 });

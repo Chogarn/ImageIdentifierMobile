@@ -107,6 +107,19 @@ export interface Diagnosis {
   createdAt: string;
 }
 
+// consultas a la IA de hoy (GET /identification/usage).
+export interface AiUsage {
+  remaining: number;
+  limit: number;
+  renewsAt: string;
+}
+
+// viene en el error 429 cuando se acabaron las del día.
+export interface AiLimit {
+  reason: string;
+  renewsAt: string;
+}
+
 export interface Watering {
   id: string;
   wateredAt: string;
