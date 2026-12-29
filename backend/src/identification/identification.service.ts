@@ -16,7 +16,7 @@ import { GardenPlant } from '../garden/entities/garden-plant.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
-import { AiUsageService } from './ai-usage.service';
+import { AiUsageService, type AiUsageToday } from './ai-usage.service';
 import {
   clampProbabilidad,
   sanitizeAlternativas,
@@ -83,6 +83,10 @@ export class IdentificationService {
     private readonly photoRepository: Repository<Photo>,
     private readonly aiUsage: AiUsageService,
   ) {}
+
+  getUsage(userId: string): Promise<AiUsageToday> {
+    return this.aiUsage.getUsage(userId);
+  }
 
   // TODA llamada a la IA pasa por acá: anota la consulta antes de hacerla, y si se llegó a
   // algún tope (por minuto, del día o de esta persona) da 429 sin llamar.

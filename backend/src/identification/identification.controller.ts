@@ -101,6 +101,13 @@ export class IdentificationController {
     return items.map(withCheckedToxicity);
   }
 
+  // cuántas consultas a la IA le quedan hoy. Va antes de ':id', que si no la taparía.
+  @UseGuards(JwtAuthGuard)
+  @Get('usage')
+  async getUsage(@Request() req: AuthenticatedRequest) {
+    return this.identificationService.getUsage(req.user.userId);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get(':id')
   async getOne(

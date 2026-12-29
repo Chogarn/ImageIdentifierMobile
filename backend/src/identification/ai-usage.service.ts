@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, MoreThanOrEqual, Repository } from 'typeorm';
+import { EntityManager, LessThan, MoreThanOrEqual, Repository } from 'typeorm';
 import { AiUsage } from './entities/ai-usage.entity';
 import { SpeciesAi } from './ai/species-ai';
 
@@ -18,6 +18,19 @@ const FORGIVEN_FAILURES = 10;
 const KEEP_MS = 2 * 24 * 60 * 60_000;
 // un número cualquiera, siempre el mismo: identifica el candado de `take`.
 const LOCK_ID = 726_401;
+
+// consultas de hoy: las de todos y las que se le descuentan a esta persona.
+interface UsageCount {
+  total: number;
+  mine: number;
+}
+
+export interface AiUsageToday {
+  remaining: number;
+  limit: number;
+  // cuándo se renuevan, en ISO: la app lo pasa a la hora del teléfono.
+  renewsAt: string;
+}
 
 @Injectable()
 export class AiUsageService {
@@ -36,15 +49,7 @@ export class AiUsageService {
       // Se suelta solo al terminar la transacción, que no espera a la IA.
       await manager.query('SELECT pg_advisory_xact_lock($1)', [LOCK_ID]);
 
-      const createdAt = MoreThanOrEqual(startOfDay());
-      const total = await manager.countBy(AiUsage, { createdAt });
-      const mine = await manager.countBy(AiUsage, { createdAt, userId });
-      const failed = await manager.countBy(AiUsage, {
-        createdAt,
-        userId,
-        failed: true,
-      });
-      this.ensureAllowed(total, mine - Math.min(failed, FORGIVEN_FAILURES));
+      this.ensureAllowed(await this.countToday(manager, userId));
 
       await manager.delete(AiUsage, {
         createdAt: LessThan(new Date(Date.now() - KEEP_MS)),
@@ -58,28 +63,70 @@ export class AiUsageService {
     await this.usage.update({ id }, { failed: true });
   }
 
-  private ensureAllowed(total: number, mine: number): void {
-    const { dailyLimit } = this.ai;
-    const userLimit =
-      Number(this.configService.get<string>('USER_AI_DAILY_LIMIT')) ||
-      DEFAULT_USER_DAILY_LIMIT;
+  // cuántas consultas le quedan hoy, para mostrarlo en la app. Es una foto del momento: el
+  // que decide de verdad es `take`.
+  async getUsage(userId: string): Promise<AiUsageToday> {
+    const today = await this.countToday(this.usage.manager, userId);
+    return {
+      remaining: this.remaining(today),
+      limit: this.userLimit,
+      renewsAt: endOfDay().toISOString(),
+    };
+  }
 
-    if (mine >= userLimit) {
-      throw tooMany(
-        `Llegaste a tus ${userLimit} consultas de hoy. Probá de nuevo mañana.`,
-      );
+  private get userLimit(): number {
+    return (
+      Number(this.configService.get<string>('USER_AI_DAILY_LIMIT')) ||
+      DEFAULT_USER_DAILY_LIMIT
+    );
+  }
+
+  // desde qué cantidad de consultas de todos empieza la reserva.
+  private get reserveStart(): number {
+    const { dailyLimit } = this.ai;
+    return dailyLimit - Math.round(dailyLimit * RESERVED_SHARE);
+  }
+
+  private async countToday(
+    manager: EntityManager,
+    userId: string,
+  ): Promise<UsageCount> {
+    const createdAt = MoreThanOrEqual(startOfDay());
+    const total = await manager.countBy(AiUsage, { createdAt });
+    const mine = await manager.countBy(AiUsage, { createdAt, userId });
+    const failed = await manager.countBy(AiUsage, {
+      createdAt,
+      userId,
+      failed: true,
+    });
+    return { total, mine: mine - Math.min(failed, FORGIVEN_FAILURES) };
+  }
+
+  // cuántas más podría hacer si nadie más usara la app. Tiene que dar 0 justo cuando
+  // `ensureAllowed` corta: si se cambia una regla, cambiar las dos.
+  private remaining({ total, mine }: UsageCount): number {
+    return Math.max(
+      0,
+      Math.min(
+        this.userLimit - mine,
+        this.ai.dailyLimit - total,
+        // la reserva solo corta cuando se cumplen las dos cosas, así que vale la que
+        // llegue más tarde.
+        Math.max(this.reserveStart - total, RESERVED_USER_LIMIT - mine),
+      ),
+    );
+  }
+
+  private ensureAllowed({ total, mine }: UsageCount): void {
+    if (mine >= this.userLimit) {
+      throw limitReached(`Usaste tus ${this.userLimit} consultas de hoy.`);
     }
-    if (total >= dailyLimit) {
-      throw tooMany(
-        'Se alcanzó el límite diario de consultas. Probá de nuevo mañana.',
-      );
+    if (total >= this.ai.dailyLimit) {
+      throw limitReached('Se alcanzó el límite diario de consultas.');
     }
-    if (
-      total >= dailyLimit - Math.round(dailyLimit * RESERVED_SHARE) &&
-      mine >= RESERVED_USER_LIMIT
-    ) {
-      throw tooMany(
-        'Hoy la app se usó mucho y las consultas que quedan son para quienes la usaron menos. Probá de nuevo mañana.',
+    if (total >= this.reserveStart && mine >= RESERVED_USER_LIMIT) {
+      throw limitReached(
+        'Hoy la app se usó mucho y las consultas que quedan son para quienes la usaron menos.',
       );
     }
   }
@@ -93,5 +140,21 @@ function startOfDay(): Date {
   return date;
 }
 
-const tooMany = (message: string) =>
-  new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
+function endOfDay(): Date {
+  const date = startOfDay();
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date;
+}
+
+// `reason` y `renewsAt` son para que la app diga la hora exacta. `message` queda completo
+// para las versiones que no los conocen (1.2.2 y anteriores).
+const limitReached = (reason: string) =>
+  new HttpException(
+    {
+      statusCode: HttpStatus.TOO_MANY_REQUESTS,
+      message: `${reason} Probá de nuevo mañana.`,
+      reason,
+      renewsAt: endOfDay().toISOString(),
+    },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
