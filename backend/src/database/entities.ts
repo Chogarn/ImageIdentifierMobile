@@ -12,6 +12,7 @@ import { InitialSchema1798364988494 } from './migrations/1798364988494-InitialSc
 import { AuthAttempts1798365703059 } from './migrations/1798365703059-AuthAttempts';
 import { EmailVerification1798446171185 } from './migrations/1798446171185-EmailVerification';
 import { AiUsage1798532236179 } from './migrations/1798532236179-AiUsage';
+import { DropDeletedAccountUsage1798532610152 } from './migrations/1798532610152-DropDeletedAccountUsage';
 
 // las tablas y las migraciones, escritas una por una: buscarlas por nombre de archivo falla
 // si el hosting empaqueta el código. database-options.spec.ts avisa si falta alguna.
@@ -33,4 +34,5 @@ export const MIGRATIONS = [
   AuthAttempts1798365703059,
   EmailVerification1798446171185,
   AiUsage1798532236179,
+  DropDeletedAccountUsage1798532610152,
 ];
