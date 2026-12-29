@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -18,6 +19,9 @@ async function bootstrap() {
   // cabeceras de seguridad (ej: X-Content-Type-Options: nosniff, para que nadie
   // interprete una foto servida como si fuera otra cosa).
   app.use(helmet());
+
+  // fotos y estilo de la portada. En Vercel los entrega su red directamente desde public/.
+  app.useStaticAssets(join(__dirname, '..', 'public'));
 
   // sin app.enableCors(): CORS es una regla de los navegadores y el único cliente es la app
   // nativa, que no la aplica. Sin CORS, ninguna página web puede llamar a esta API desde un navegador.

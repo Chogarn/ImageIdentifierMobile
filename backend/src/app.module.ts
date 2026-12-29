@@ -3,8 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
+import { LandingController } from './landing.controller';
 import { PrivacyController } from './privacy.controller';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
@@ -35,9 +34,8 @@ import { databaseOptions } from './database/database-options';
     IdentificationModule,
     GardenModule,
   ],
-  controllers: [AppController, PrivacyController],
+  controllers: [LandingController, PrivacyController],
   providers: [
-    AppService,
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,

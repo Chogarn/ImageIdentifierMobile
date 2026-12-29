@@ -1,5 +1,5 @@
 // Si cambia lo que se guarda o a quién se le manda algo, actualizar el texto y la fecha.
-const UPDATED = '28 de diciembre de 2026';
+const UPDATED = '29 de diciembre de 2026';
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -64,9 +64,10 @@ export function privacyPage(contact: Contact): string {
   <li><strong>Cloudflare</strong> recibe la foto y escribe la ficha con inteligencia artificial. Declara que no conserva ese contenido después de responder ni entrena con él.</li>
   <li><strong>Vercel</strong> (servidor) y <strong>Neon</strong> (base de datos) alojan la app en Fráncfort. Pueden registrar datos técnicos, como tu dirección IP.</li>
   <li><strong>Gmail</strong>, de Google, envía los correos con los códigos. Por ahora salen de la cuenta de otro proyecto del mismo responsable, un gestor de gastos, así que podés ver ese remitente.</li>
+  <li><strong>GitHub</strong> entrega el archivo para instalar la app. Si lo descargás, recibe tu dirección IP.</li>
   <li><strong>OpenStreetMap</strong> y <strong>jsDelivr</strong> entregan el mapa. Reciben tu dirección IP, y OpenStreetMap también la zona que estás mirando.</li>
 </ul>
-<p>Cloudflare, Vercel, Neon y Google son empresas de Estados Unidos, así que parte de los datos puede tratarse fuera de la Unión Europea.</p>
+<p>Cloudflare, Vercel, Neon, Google y GitHub son empresas de Estados Unidos, así que parte de los datos puede tratarse fuera de la Unión Europea.</p>
 
 <h2>Quién puede ver lo tuyo</h2>
 <p>Los demás usuarios no. Quien administra la app tiene acceso técnico a la base de datos, incluidas las fotos. Evitá que aparezcan personas o documentos.</p>
