@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:16
-    container_name: image_identifier_db
+    container_name: plant_identifier_db
     restart: always
     environment:
       # usuario, contraseña y base salen de .env (los mismos que usa el backend).
