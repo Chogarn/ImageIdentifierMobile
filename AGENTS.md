@@ -7,7 +7,7 @@ Plant identifier app. Called ImageIdentifier until 2026-12-27; the local folder 
 
 There used to be a Next.js `frontend/` (a learning stepping-stone). The user removed it on 2026-12-11 because the project is meant to be mobile-only; don't re-add a web client.
 
-Each subfolder may have its own `AGENTS.md` with tool-version-specific warnings (Expo) — read those before touching code in that folder.
+Each subfolder may have its own `CLAUDE.md` with tool-version-specific warnings (Expo) — read those before touching code in that folder.
 
 ## Hard constraint: never let this incur real cost
 
@@ -41,7 +41,7 @@ Learned by testing on 2026-12-27; don't undo without re-testing with real photos
 ## Local dev gotchas (discovered by trial, not obvious from the code)
 
 - **Port 5432 conflict on this dev machine**: a native Windows Postgres service (`postgresql-x64-18`) already listens on 5432. `backend/docker-compose.yml` maps the project's own Postgres container to host port **5433** instead (see `DB_PORT=5433` in `.env`). Don't "fix" this back to 5432 without checking `Get-NetTCPConnection -LocalPort 5432` first.
-- **Expo SDK 57 changed two things that break the obvious/classic approach** (this is why `mobile/AGENTS.md` warns "Expo HAS CHANGED" — read the versioned docs at `docs.expo.dev/versions/v57.0.0/` before writing Expo code, don't rely on training-data patterns):
+- **Expo SDK 57 changed two things that break the obvious/classic approach** (this is why `mobile/CLAUDE.md` warns "Expo HAS CHANGED" — read the versioned docs at `docs.expo.dev/versions/v57.0.0/` before writing Expo code, don't rely on training-data patterns):
   - Uploading a picked image via `fetch`/`FormData` with the classic `{ uri, name, type }` object throws `"Unsupported FormDataPart implementation"` — Expo's SDK 57 `fetch` only accepts strings, Blobs, or `.bytes()`-capable objects. Use `expo-file-system`'s `File` class instead: `formData.append('image', new File(uri), 'foto.jpg')`. This lives in `uploadPhoto()` in `mobile/src/services/photos.ts` — reuse it for any new upload.
   - `expo-image-manipulator`'s old `manipulateAsync(uri, actions, opts)` is deprecated. The current imperative API is `ImageManipulator.manipulate(uri).resize({...})` → `.renderAsync()` → `.saveAsync({...})`. Import the **named** export `{ ImageManipulator, SaveFormat }` — importing `* as ImageManipulator` shadows the namespace with itself and `.manipulate` won't exist on it.
   - SecureStore (`expo-secure-store`) has no web implementation — it's a stub on that platform (`getValueWithKeyAsync is not a function`). This is expected; the mobile app's real targets are Android/iOS, not the Expo web preview.
