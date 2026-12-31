@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -13,12 +13,21 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { IdentificationImage } from './IdentificationImage';
-import { IdentificationDetails } from './IdentificationDetails';
+import {
+  AnimalDetails,
+  PlantAbout,
+  PlantCare,
+  PlantHealth,
+} from './IdentificationDetails';
+import { PlantTabs, TABS_HEIGHT, type PlantTab } from './PlantTabs';
+import { QuickFacts } from './QuickFacts';
 import { AlternativesPicker } from './AlternativesPicker';
 import { NotesSheet } from './NotesSheet';
 import { ShareSheet } from './ShareSheet';
 import { GardenCard } from '../garden/GardenCard';
 import { LocationCard } from '../map/LocationCard';
+import { ExpandableText } from '../ui/ExpandableText';
+import { useGarden } from '../../hooks/useGarden';
 import { formatDate } from '../../hooks/useIdentifications';
 import { displayName, isUnsure } from '../../services/names';
 import { apiClient } from '../../services/api';
@@ -28,7 +37,7 @@ import {
   TIPO_STYLE,
   UNSURE_STYLE,
 } from '../../config/constants';
-import type { Identification } from '../../types';
+import type { Diagnosis, Identification } from '../../types';
 
 const PLANTNET_URL = 'https://my.plantnet.org/';
 
@@ -44,6 +53,12 @@ interface IdentificationResultProps {
   localImageUri?: string;
   // botones de acción debajo de la ficha.
   children?: React.ReactNode;
+  // pedir un diagnóstico y ver los anteriores (pestaña Salud).
+  health?: React.ReactNode;
+  // el más nuevo, para el resumen de arriba.
+  latestDiagnosis?: Diagnosis;
+  // eliminarla (al final de "Tu registro").
+  remove?: React.ReactNode;
   // si está, se puede editar ("¿No es esta?", apodo, notas y favorita) y se llama con lo nuevo.
   onItemChange?: (item: Identification) => void;
 }
@@ -60,6 +75,9 @@ export function IdentificationResult({
   item,
   localImageUri,
   children,
+  health,
+  latestDiagnosis,
+  remove,
   onItemChange,
 }: IdentificationResultProps) {
   const router = useRouter();
@@ -74,6 +92,28 @@ export function IdentificationResult({
   // si falla, vuelve a lo que está guardado.
   const [pendingFavorite, setPendingFavorite] = useState<boolean | null>(null);
   const favorite = pendingFavorite ?? !!item.favorita;
+
+  const garden = useGarden();
+  const plant = item.tipo === 'planta' ? item.detalles?.planta : undefined;
+  const [tab, setTab] = useState<PlantTab>('cuidados');
+  const scroll = useRef<ScrollView>(null);
+  // dónde están las pestañas: al pasarlas se dibuja una copia fija arriba.
+  const [tabsY, setTabsY] = useState(0);
+  const [stuck, setStuck] = useState(false);
+  // se mide en vez de usar useWindowDimensions, que en Android puede no contar las barras del sistema.
+  const [viewHeight, setViewHeight] = useState(0);
+  const bottomSpace = insets.bottom + 24;
+  // con este alto, hasta la pestaña más corta deja subir las pestañas al borde: así no salta.
+  const minBodyHeight = Math.max(
+    0,
+    viewHeight - insets.top - TABS_HEIGHT - bottomSpace,
+  );
+
+  const openTab = (next: PlantTab) => {
+    setTab(next);
+    // si ya había bajado, la pestaña nueva se lee desde el principio.
+    if (stuck) scroll.current?.scrollTo({ y: tabsY - insets.top, animated: false });
+  };
 
   const toggleFavorite = async () => {
     setPendingFavorite(!favorite);
@@ -94,11 +134,66 @@ export function IdentificationResult({
     }
   };
 
+  // lo que es del usuario: notas, cuándo y dónde la encontró, y borrarla.
+  const record = (
+    <>
+      {onItemChange && (
+        <View style={styles.notes}>
+          <View style={styles.notesHeader}>
+            <Text style={styles.notesTitle}>Mis notas</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setEditingNotes(true)}
+              hitSlop={12}
+            >
+              <Text style={styles.notesLink}>
+                {item.notas ? 'Editar' : 'Agregar una nota'}
+              </Text>
+            </Pressable>
+          </View>
+          {item.notas && <Text style={styles.notesText}>{item.notas}</Text>}
+        </View>
+      )}
+      <LocationCard item={item} />
+      <Text style={styles.date}>
+        Identificada: {formatDate(item.createdAt) || 'hoy'}
+      </Text>
+      {remove && <View style={styles.block}>{remove}</View>}
+    </>
+  );
+
+  const credit = (
+    <Text style={styles.credit}>
+      {item.fuente === 'plantnet' && (
+        <>
+          {item.corregida
+            ? 'Especies sugeridas por '
+            : 'Especie identificada con '}
+          <Text
+            accessibilityRole="link"
+            style={styles.creditLink}
+            onPress={() => Linking.openURL(PLANTNET_URL).catch(() => {})}
+          >
+            Pl@ntNet
+          </Text>
+          {'. '}
+        </>
+      )}
+      Ficha escrita con IA: puede tener errores.
+    </Text>
+  );
+
   return (
     <>
       <ScrollView
+        ref={scroll}
+        scrollEventThrottle={16}
+        onScroll={({ nativeEvent }) =>
+          setStuck(nativeEvent.contentOffset.y + insets.top > tabsY)
+        }
+        onLayout={({ nativeEvent }) => setViewHeight(nativeEvent.layout.height)}
         style={styles.container}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{ paddingBottom: bottomSpace }}
       >
         <View style={styles.hero}>
           {localImageUri ? (
@@ -171,12 +266,19 @@ export function IdentificationResult({
 
         <View style={styles.sheet}>
           <View style={styles.pills}>
-            <View style={[styles.pill, { backgroundColor: tipo.soft }]}>
-              <MaterialCommunityIcons name={tipo.icon} size={14} color={tipo.text} />
-              <Text style={[styles.pillText, { color: tipo.text }]}>
-                {tipo.label}
-              </Text>
-            </View>
+            {/* la app es solo de plantas: la etiqueta hace falta en lo que no lo es. */}
+            {item.tipo !== 'planta' && (
+              <View style={[styles.pill, { backgroundColor: tipo.soft }]}>
+                <MaterialCommunityIcons
+                  name={tipo.icon}
+                  size={14}
+                  color={tipo.text}
+                />
+                <Text style={[styles.pillText, { color: tipo.text }]}>
+                  {tipo.label}
+                </Text>
+              </View>
+            )}
             {!isUnknown && (
               <View
                 style={[
@@ -237,79 +339,93 @@ export function IdentificationResult({
               {item.apodo && (
                 <Text style={styles.especie}>{item.nombreComun}</Text>
               )}
-              <Text style={styles.cientifico}>{item.nombreCientifico}</Text>
+              <Text style={styles.clasificacion}>
+                <Text style={styles.cientifico}>{item.nombreCientifico}</Text>
+                {!!item.familia && ` · Familia ${item.familia}`}
+              </Text>
+
+              {/* la key vuelve a medir el texto si se elige otra especie. */}
+              <ExpandableText key={item.descripcion}>
+                {item.descripcion}
+              </ExpandableText>
 
               {onItemChange && (
                 <AlternativesPicker item={item} onChange={onItemChange} />
               )}
 
-              {onItemChange && (
-                <View style={styles.notes}>
-                  <View style={styles.notesHeader}>
-                    <Text style={styles.notesTitle}>Mis notas</Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setEditingNotes(true)}
-                      hitSlop={12}
-                    >
-                      <Text style={styles.notesLink}>
-                        {item.notas ? 'Editar' : 'Agregar una nota'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                  {item.notas && (
-                    <Text style={styles.notesText}>{item.notas}</Text>
-                  )}
-                </View>
+              {plant && (
+                <QuickFacts
+                  detalles={plant}
+                  gardenPlant={garden.byIdentification(item.id)}
+                  latestDiagnosis={latestDiagnosis}
+                  onOpen={openTab}
+                />
               )}
-
-              {item.tipo === 'planta' && <GardenCard item={item} />}
-
-              <LocationCard item={item} />
-
-              <View style={styles.facts}>
-                <View style={styles.fact}>
-                  <Text style={styles.factLabel}>Familia</Text>
-                  <Text style={styles.factValue}>{item.familia}</Text>
-                </View>
-                <View style={styles.fact}>
-                  <Text style={styles.factLabel}>Fecha</Text>
-                  <Text style={styles.factValue}>
-                    {formatDate(item.createdAt) || 'Hoy'}
-                  </Text>
-                </View>
-              </View>
-
-              <Text style={styles.descripcion}>{item.descripcion}</Text>
-
-              <IdentificationDetails item={item} />
-
-              <Text style={styles.credit}>
-                {item.fuente === 'plantnet' && (
-                  <>
-                    {item.corregida
-                      ? 'Especies sugeridas por '
-                      : 'Especie identificada con '}
-                    <Text
-                      accessibilityRole="link"
-                      style={styles.creditLink}
-                      onPress={() =>
-                        Linking.openURL(PLANTNET_URL).catch(() => {})
-                      }
-                    >
-                      Pl@ntNet
-                    </Text>
-                    {'. '}
-                  </>
-                )}
-                Ficha escrita con IA: puede tener errores.
-              </Text>
             </>
           )}
+        </View>
+
+        {plant && (
+          <View
+            style={styles.tabs}
+            onLayout={({ nativeEvent }) => setTabsY(nativeEvent.layout.y)}
+          >
+            <PlantTabs value={tab} onChange={openTab} />
+          </View>
+        )}
+
+        <View style={[styles.body, plant && { minHeight: minBodyHeight }]}>
+          {plant ? (
+            <>
+              {tab === 'cuidados' && (
+                <>
+                  <PlantCare cuidados={plant.cuidados} />
+                  <GardenCard item={item} garden={garden} />
+                </>
+              )}
+              {tab === 'salud' && (
+                <>
+                  <PlantHealth salud={plant.salud} />
+                  {health && <View style={styles.block}>{health}</View>}
+                </>
+              )}
+              {tab === 'planta' && (
+                <>
+                  <PlantAbout detalles={plant} />
+                  {credit}
+                </>
+              )}
+              {tab === 'registro' && record}
+            </>
+          ) : (
+            // animales y plantas guardadas antes de que existieran los detalles: todo seguido.
+            !isUnknown && (
+              <>
+                {item.detalles?.animal && (
+                  <AnimalDetails detalles={item.detalles.animal} />
+                )}
+                {item.tipo === 'planta' && (
+                  <GardenCard item={item} garden={garden} />
+                )}
+                {item.tipo === 'planta' && health && (
+                  <View style={styles.block}>{health}</View>
+                )}
+                <View style={styles.block}>{record}</View>
+                {credit}
+              </>
+            )
+          )}
+          {/* sin identificar no hay registro, pero se tiene que poder borrar. */}
+          {isUnknown && remove}
 
           {children && <View style={styles.actions}>{children}</View>}
         </View>
       </ScrollView>
+      {plant && stuck && (
+        <View style={[styles.stuckTabs, { paddingTop: insets.top }]}>
+          <PlantTabs value={tab} onChange={openTab} />
+        </View>
+      )}
       {/* fuera del ScrollView: adentro, con el teclado abierto, el primer toque solo lo cerraba. */}
       {sharing && <ShareSheet item={item} onClose={() => setSharing(false)} />}
       {editingNotes && onItemChange && (
@@ -330,7 +446,8 @@ const styles = StyleSheet.create({
   },
   hero: {
     width: '100%',
-    aspectRatio: 1,
+    // más baja que ancha: el nombre y la descripción entran sin bajar.
+    aspectRatio: 1.25,
     backgroundColor: COLORS.surfaceMuted,
   },
   back: {
@@ -402,8 +519,29 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     marginTop: 2,
   },
+  tabs: {
+    marginTop: 14,
+  },
+  stuckTabs: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: COLORS.background,
+  },
+  body: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+  },
+  block: {
+    marginTop: 24,
+  },
+  date: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 12,
+  },
   notes: {
-    marginTop: 16,
     padding: 14,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -430,33 +568,15 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: COLORS.textPrimary,
   },
+  clasificacion: {
+    fontSize: 16,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
   cientifico: {
     fontSize: 16,
     fontStyle: 'italic',
     color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  facts: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-  },
-  fact: {
-    flex: 1,
-    backgroundColor: COLORS.surfaceMuted,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  factLabel: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-  },
-  factValue: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginTop: 2,
   },
   descripcion: {
     fontSize: 15,

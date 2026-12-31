@@ -73,32 +73,28 @@ export function AlternativesPicker({ item, onChange }: AlternativesPickerProps) 
   };
 
   return (
-    <View style={styles.container}>
+    // cerrado es solo un enlace, para no ocupar lugar cuando la especie es la correcta.
+    <View style={open ? styles.box : styles.closed}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={toggle}
-        style={styles.header}
+        hitSlop={6}
+        style={open ? styles.header : styles.link}
       >
-        <MaterialCommunityIcons
-          name="help-circle-outline"
-          size={22}
-          color={COLORS.primary}
-        />
-        <View style={styles.headerText}>
-          <Text style={styles.title}>
-            {unsure ? '¿Es alguna de estas?' : '¿No es esta?'}
-          </Text>
-          <Text style={styles.subtitle}>
-            {alternativas.length === 1
-              ? '1 opción parecida'
-              : `${alternativas.length} opciones parecidas`}
-          </Text>
-        </View>
+        <Text style={open ? styles.title : styles.linkText}>
+          {unsure
+            ? '¿Es alguna de estas?'
+            : open
+              ? '¿No es esta?'
+              : `¿No es esta? Ver ${alternativas.length} ${
+                  alternativas.length === 1 ? 'parecida' : 'parecidas'
+                }`}
+        </Text>
         <MaterialCommunityIcons
           name={open ? 'chevron-up' : 'chevron-down'}
-          size={22}
-          color={COLORS.textSecondary}
+          size={open ? 22 : 18}
+          color={open ? COLORS.textSecondary : COLORS.primary}
         />
       </Pressable>
 
@@ -152,8 +148,23 @@ export function AlternativesPicker({ item, onChange }: AlternativesPickerProps) 
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginTop: 16,
+  closed: {
+    marginTop: 6,
+  },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 2,
+    paddingVertical: 6,
+  },
+  linkText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+  box: {
+    marginTop: 12,
     backgroundColor: COLORS.surfaceMuted,
     borderRadius: 14,
     overflow: 'hidden',
@@ -165,17 +176,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  headerText: {
-    flex: 1,
-  },
   title: {
+    flex: 1,
     fontSize: 15,
     fontWeight: '700',
     color: COLORS.textPrimary,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
   },
   list: {
     paddingHorizontal: 10,

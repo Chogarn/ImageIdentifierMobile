@@ -6,7 +6,7 @@ import { Button } from '../ui/Button';
 import { GardenSheet, type GardenSheetValues } from './GardenSheet';
 import { WaterBadge } from './WaterBadge';
 import { WateringSheet } from './WateringSheet';
-import { useGarden } from '../../hooks/useGarden';
+import type { useGarden } from '../../hooks/useGarden';
 import {
   daysUntilWatering,
   formatTime,
@@ -32,8 +32,14 @@ function lastWateredText(plant: GardenPlant): string {
 
 // "Mi jardín" dentro de la ficha de una planta: agregarla, marcar el riego, editar o sacarla.
 // No se agrega nada solo: hasta que el usuario toca "Agregar" no hay riego ni avisos.
-export function GardenCard({ item }: { item: Identification }) {
-  const garden = useGarden();
+export function GardenCard({
+  item,
+  garden,
+}: {
+  item: Identification;
+  // lo carga la ficha, que también muestra el próximo riego arriba.
+  garden: ReturnType<typeof useGarden>;
+}) {
   const plant = garden.byIdentification(item.id);
   const [sheet, setSheet] = useState<'add' | 'edit' | null>(null);
   const [showHistory, setShowHistory] = useState(false);

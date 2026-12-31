@@ -100,8 +100,11 @@ export default function IdentificationDetailScreen() {
 
   return (
     <AuthGuard>
-      <IdentificationResult item={item} onItemChange={setItem}>
-        {item.tipo === 'planta' && (
+      <IdentificationResult
+        item={item}
+        onItemChange={setItem}
+        latestDiagnosis={diagnoses[0]}
+        health={
           <View style={styles.diagnoses}>
             <Text style={styles.sectionTitle}>¿Tu planta se ve mal?</Text>
             <Text style={styles.sectionText}>
@@ -127,18 +130,22 @@ export default function IdentificationDetailScreen() {
               </>
             )}
           </View>
-        )}
-        <Button
-          mode="text"
-          danger
-          onPress={confirmRemove}
-          loading={deleting}
-          disabled={deleting}
-        >
-          Eliminar de mi colección
-        </Button>
-        {error && <Text style={styles.error}>{error}</Text>}
-      </IdentificationResult>
+        }
+        remove={
+          <>
+            <Button
+              mode="text"
+              danger
+              onPress={confirmRemove}
+              loading={deleting}
+              disabled={deleting}
+            >
+              Eliminar de mi colección
+            </Button>
+            {error && <Text style={styles.error}>{error}</Text>}
+          </>
+        }
+      />
     </AuthGuard>
   );
 }
@@ -160,7 +167,6 @@ const styles = StyleSheet.create({
   },
   diagnoses: {
     gap: 10,
-    marginBottom: 16,
   },
   sectionTitle: {
     fontSize: 18,

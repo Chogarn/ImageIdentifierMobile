@@ -2,118 +2,81 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS } from '../../config/constants';
-import type { DetallesAnimal, DetallesPlanta, Identification } from '../../types';
+import {
+  TONES,
+  TOXICITY,
+  healthSummary,
+  type Tone,
+} from '../../services/plantStatus';
+import type { DetallesAnimal, DetallesPlanta } from '../../types';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-// colores de los avisos: bien (verde), atención (ámbar), peligro (rojo), sin datos (gris).
-const TONES = {
-  ok: { background: '#EAF3DE', text: '#27500A', icon: '#3B6D11' },
-  warning: { background: '#FAEEDA', text: '#633806', icon: '#854F0B' },
-  danger: { background: '#FCEBEB', text: '#791F1F', icon: '#A32D2D' },
-  neutral: { background: '#F1EFE8', text: '#444441', icon: '#5F5E5A' },
-} as const;
-
-type Tone = keyof typeof TONES;
-
-// secciones extra de la ficha: salud/origen/cuidados/toxicidad para plantas, hábitat/peligrosidad para animales.
-export function IdentificationDetails({ item }: { item: Identification }) {
-  if (item.tipo === 'planta' && item.detalles?.planta) {
-    return <PlantDetails detalles={item.detalles.planta} />;
-  }
-  if (item.tipo === 'animal' && item.detalles?.animal) {
-    return <AnimalDetails detalles={item.detalles.animal} />;
-  }
-  return null;
-}
-
-function PlantDetails({ detalles }: { detalles: DetallesPlanta }) {
-  const { cuidados, salud, toxicidad } = detalles;
-
-  const saludTone: Record<DetallesPlanta['salud']['estado'], Tone> = {
-    sana: 'ok',
-    posible_problema: 'warning',
-    no_determinado: 'neutral',
-  };
-  const saludTitle = {
+// salud según la foto con la que se identificó.
+export function PlantHealth({ salud }: { salud: DetallesPlanta['salud'] }) {
+  const { tone, icon } = healthSummary(salud, undefined);
+  const title = {
     sana: 'Se ve sana',
     posible_problema: `Posible problema: ${salud.problema}`,
     no_determinado: 'No se pudo evaluar con esta foto',
   }[salud.estado];
 
-  const toxTone: Record<DetallesPlanta['toxicidad']['esToxica'], Tone> = {
-    si: 'danger',
-    no: 'ok',
-    desconocido: 'neutral',
-  };
-  const toxTitle = {
-    si: 'Tóxica',
-    no: 'No es tóxica',
-    desconocido: 'Toxicidad desconocida',
-  }[toxicidad.esToxica];
-
   return (
-    <>
-      <Section title="Salud">
-        <Notice
-          tone={saludTone[salud.estado]}
-          icon={salud.estado === 'sana' ? 'heart-pulse' : 'stethoscope'}
-          title={saludTitle}
-          body={
-            salud.estado === 'posible_problema'
-              ? `Qué hacer: ${salud.tratamiento}`
-              : undefined
-          }
-        />
-        <Text style={styles.disclaimer}>
-          Orientativo: se basa solo en lo que se ve en la foto.
-        </Text>
-      </Section>
-
-      {/* las plantas guardadas antes de agregar este campo no lo tienen. */}
-      {!!detalles.origen && (
-        <Section title="De dónde es">
-          <InfoRow icon="earth" label="Origen" value={detalles.origen} />
-        </Section>
-      )}
-
-      <Section title="Cuidados">
-        <View style={styles.careGrid}>
-          <CareTile icon="water-outline" label="Riego" value={cuidados.riego} />
-          <CareTile
-            icon="white-balance-sunny"
-            label="Luz"
-            value={cuidados.luz}
-          />
-          <CareTile
-            icon="thermometer"
-            label="Temperatura"
-            value={cuidados.temperatura}
-          />
-        </View>
-        <Notice
-          tone="neutral"
-          icon="lightbulb-on-outline"
-          title="Consejo"
-          body={cuidados.consejo}
-        />
-      </Section>
-
-      <Section title="Toxicidad">
-        <Notice
-          tone={toxTone[toxicidad.esToxica]}
-          icon={
-            toxicidad.esToxica === 'si' ? 'alert-outline' : 'check-circle-outline'
-          }
-          title={toxTitle}
-          body={toxicidad.detalle}
-        />
-      </Section>
-    </>
+    <View style={styles.group}>
+      <Notice
+        tone={tone}
+        icon={icon}
+        title={title}
+        body={
+          salud.estado === 'posible_problema'
+            ? `Qué hacer: ${salud.tratamiento}`
+            : undefined
+        }
+      />
+      <Text style={styles.disclaimer}>
+        Orientativo: se basa solo en la foto con la que la identificaste.
+      </Text>
+    </View>
   );
 }
 
-function AnimalDetails({ detalles }: { detalles: DetallesAnimal }) {
+export function PlantCare({ cuidados }: { cuidados: DetallesPlanta['cuidados'] }) {
+  return (
+    <View style={styles.group}>
+      <InfoRow icon="water-outline" label="Riego" value={cuidados.riego} />
+      <InfoRow icon="white-balance-sunny" label="Luz" value={cuidados.luz} />
+      <InfoRow
+        icon="thermometer"
+        label="Temperatura"
+        value={cuidados.temperatura}
+      />
+      <Notice
+        tone="neutral"
+        icon="lightbulb-on-outline"
+        title="Consejo"
+        body={cuidados.consejo}
+      />
+    </View>
+  );
+}
+
+// toxicidad y origen.
+export function PlantAbout({ detalles }: { detalles: DetallesPlanta }) {
+  const { toxicidad, origen } = detalles;
+  const { tone, icon, title } =
+    TOXICITY[toxicidad.esToxica] ?? TOXICITY.desconocido;
+
+  return (
+    <View style={styles.group}>
+      <Notice tone={tone} icon={icon} title={title} body={toxicidad.detalle} />
+      {/* las plantas guardadas antes de agregar este campo no lo tienen. */}
+      {!!origen && <InfoRow icon="earth" label="De dónde es" value={origen} />}
+    </View>
+  );
+}
+
+// peligrosidad y hábitat. La app ya no identifica animales, pero los guardados se conservan.
+export function AnimalDetails({ detalles }: { detalles: DetallesAnimal }) {
   const { peligrosidad } = detalles;
 
   const tone: Record<DetallesAnimal['peligrosidad']['nivel'], Tone> = {
@@ -194,24 +157,6 @@ function Notice({
   );
 }
 
-function CareTile({
-  icon,
-  label,
-  value,
-}: {
-  icon: IconName;
-  label: string;
-  value: string;
-}) {
-  return (
-    <View style={styles.careTile}>
-      <MaterialCommunityIcons name={icon} size={22} color={COLORS.primary} />
-      <Text style={styles.careLabel}>{label}</Text>
-      <Text style={styles.careValue}>{value}</Text>
-    </View>
-  );
-}
-
 function InfoRow({
   icon,
   label,
@@ -227,7 +172,7 @@ function InfoRow({
         <MaterialCommunityIcons name={icon} size={20} color={COLORS.primary} />
       </View>
       <View style={styles.noticeText}>
-        <Text style={styles.careLabel}>{label}</Text>
+        <Text style={styles.infoLabel}>{label}</Text>
         <Text style={styles.infoValue}>{value}</Text>
       </View>
     </View>
@@ -235,6 +180,9 @@ function InfoRow({
 }
 
 const styles = StyleSheet.create({
+  group: {
+    gap: 12,
+  },
   section: {
     marginTop: 24,
   },
@@ -269,24 +217,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  careGrid: {
-    gap: 10,
-  },
-  careTile: {
-    backgroundColor: COLORS.surfaceMuted,
-    borderRadius: 14,
-    padding: 14,
-    gap: 2,
-  },
-  careLabel: {
+  infoLabel: {
     fontSize: 12,
     color: COLORS.textSecondary,
-    marginTop: 4,
-  },
-  careValue: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: COLORS.textPrimary,
   },
   infoRow: {
     flexDirection: 'row',
